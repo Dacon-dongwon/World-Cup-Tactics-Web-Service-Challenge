@@ -33,6 +33,10 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
+# 원본 데이터셋 (CC BY-SA 등 외부 라이선스 — 코드/문서 라이선스와 분리, 재배포 안 함)
+# 재수집 방법은 analysis/README.md 참조. 파생 그림·노트북만 커밋한다.
+data/
+
 # 배포
 .vercel
 
@@ -43,3 +47,4 @@ next-env.d.ts
 # 에이전트 도구 로컬 생성물
 .claude/settings.local.json
 .claude/worktrees/
+.serena/
