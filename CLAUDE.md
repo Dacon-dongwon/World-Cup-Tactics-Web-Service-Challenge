@@ -10,7 +10,7 @@
 
 | # | 규칙 | 요약 |
 |---|------|------|
-| **R1** | Git 플로우 | `pull → branch → 작업 → commit → PR → auto-merge` 순서 강제 |
+| **R1** | Git 플로우 | `pull → branch → 작업 → commit → push → PR 생성`까지. **머지는 소유자가 직접** |
 | **R2** | 작업 대시보드 | 작업 블록 종료마다 진척·다음할일 기록 |
 | **R3** | 1작업–1정지 | 자동/권한건너뛰기 모드여도 **한 작업만 끝내고 멈춰** 보고 |
 
@@ -25,13 +25,20 @@ git checkout -b feature/worldcup/<description>
 # ... 작업 ...
 git add -A && git commit -m "<type>(<scope>): <subject>"
 git push -u origin feature/worldcup/<description>
-gh pr create --fill
-gh pr merge --auto --squash --delete-branch
+gh pr create --fill        # 여기까지가 에이전트 범위 — PR 링크 보고 후 정지
 ```
+
+> **⚠️ 2026-07-28 정책 변경 — 에이전트 머지 금지**
+> `mygithub05253` GitHub 계정 정지(사유 미명시)를 계기로, 자동화 남용으로 오인될
+> 소지를 선제 제거했습니다. **에이전트는 어떤 경우에도 머지하지 않습니다** —
+> `gh pr merge`는 `--auto`·`--admin`·`--squash` 포함 전부 금지이고 `main` 직접
+> push도 금지입니다. 머지는 소유자가 GitHub 웹에서 **Squash and Merge**로 직접
+> 수행합니다. CI(`ci.yml`)와 수동 폴백 배포(`deploy.yml`, `workflow_dispatch` 전용)는
+> 유지합니다. Vercel 연동 자동 배포는 **사람의 머지 뒤에** 일어나므로 그대로 둡니다.
 
 > ⚠️ Dacon Organization 룰셋: PR 제목과 브랜치의 타입 표기가 다릅니다
 > (제목은 `feat:`, 브랜치는 `feature/`). 제목 수정만으로는 체크가 재실행되지 않으며
-> `--admin` 우회가 불가능합니다.
+> `--admin` 우회가 불가능합니다(애초에 에이전트는 머지하지 않습니다).
 
 ---
 
