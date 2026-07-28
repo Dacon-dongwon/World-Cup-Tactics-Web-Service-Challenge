@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Flag } from '@/components/replay/Flag';
+import { WinProbChart } from '@/components/replay/WinProbChart';
 import { getPlayer, matches, playersFile } from '@/lib/data';
 import {
   OUTCOME_LABEL,
@@ -115,6 +116,16 @@ export default async function ReplayMatchPage({ params }: PageProps) {
         </dl>
       ) : null}
 
+      {/* 차트가 목록보다 위에 있는 것은 WCAG 1.4.11 완화 조항의 문구 그대로입니다 —
+          "a table that **follows** the graph". 대응물이 그림 뒤에 와야 대응물입니다. */}
+      <WinProbChart
+        timeline={match.winProbTimeline}
+        goals={match.events
+          .filter((event) => event.type === 'goal')
+          .map((event) => ({ minute: event.minute, team: event.team }))}
+        opponentName={opponent.nameKo}
+      />
+
       <h2 className="mt-8 text-[15px] font-semibold">경기 기록</h2>
       <ol className="timeline">
         {entries.map((entry) => (
@@ -133,7 +144,8 @@ export default async function ReplayMatchPage({ params }: PageProps) {
 
       <section className="next-step">
         <p className="text-[15px] text-text-2">
-          승률 차트와 &lsquo;이 시점에 개입하기&rsquo;는 다음 단계에서 이 화면 위에 들어옵니다.
+          &lsquo;이 시점에 개입하기&rsquo;는 다음 단계에서 위 기록의 각 행에 들어옵니다 — 그때
+          차트에 시나리오 라인(파선)이 한 줄 더 붙습니다.
         </p>
         {/* 상대 이름을 링크에 넣지 않습니다 — S1은 아직 기본 상대(체코) 고정이라
             "{상대}전 전술 짜기"라고 적으면 화면이 지키지 못하는 약속이 됩니다.

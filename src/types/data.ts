@@ -137,10 +137,19 @@ export interface MatchEvent {
   playerId: string;
 }
 
+/**
+ * 분 단위 확률 1점 (F12) — 빌드 타임 사전 계산
+ *
+ * **[변경노트] 데이터 설계 §2.3의 `winProb: number` 단일 필드를 3결과로 넓혔습니다.**
+ * P20이 "축구의 시간축 승률 차트는 승·무·패 3계열이 표준"이라는 것을 1차 출처 3갈래로
+ * 확인했고(538식 1계열은 무승부가 없는 종목의 관행), 승률 한 값만 저장하면 화면이
+ * 무승부를 그릴 수 없습니다. 산출식은 P21 — `src/lib/winprob.ts`.
+ */
 export interface WinProbPoint {
   minute: number;
-  /** 0~1, 빌드 타임 사전 계산 (F12) */
-  winProb: number;
+  win: number;
+  draw: number;
+  lose: number;
 }
 
 export interface Match {

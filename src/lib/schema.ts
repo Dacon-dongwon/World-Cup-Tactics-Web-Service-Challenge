@@ -95,10 +95,18 @@ export const matchEventSchema = z.object({
   playerId: z.string().min(1),
 });
 
-export const winProbPointSchema = z.object({
-  minute: z.number().int().min(0).max(120),
-  winProb: normalized,
-});
+export const winProbPointSchema = z
+  .object({
+    minute: z.number().int().min(0).max(120),
+    win: normalized,
+    draw: normalized,
+    lose: normalized,
+  })
+  // 합이 1이 아니면 차트가 조용히 왜곡된다. 사전 계산 산출물이라 로드 시점이 아니라
+  // **게이트에서** 걸려야 하는 값이고, 그 검사가 여기 한 곳에만 있으면 된다.
+  .refine((point) => Math.abs(point.win + point.draw + point.lose - 1) < 1e-6, {
+    message: '분 단위 확률 3값의 합은 1이어야 합니다',
+  });
 
 export const matchSchema = z.object({
   id: matchIdSchema,

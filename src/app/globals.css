@@ -111,6 +111,25 @@
   /* 확률 배열의 "일어나지 않은 100 - n번" — f12의 `GRID` 자리 */
   --color-neutral: #2a3442;
 
+  /*
+    차트 선 케이싱 — 동결 팔레트를 지키면서 WCAG 1.4.11(그래픽 3:1)을 만족시키는 자리
+
+    F12 라인차트의 선 3색은 동결 결과 3색입니다. 실측 대비:
+      다크 #10161F 위 — 승 3.63 · 무 6.17 · 패 3.17  → 셋 다 3:1 통과
+      라이트 #EEF1F5 위 — 승 4.41 · **무 2.60** · 패 5.05
+      라이트 #FFFFFF 위 — 승 5.00 · **무 2.94** · 패 5.72
+
+    **라이트에서는 어떤 기존 배경 토큰으로도 앰버가 3:1을 넘지 못합니다.** 앰버를 어둡게
+    바꾸면 동결 팔레트를 건드리는 것이고(기획서 PDF 역추출값), 무승부만 다른 색을 쓰면
+    결과 3색의 의미 고정이 깨집니다. → **선의 색이 아니라 선의 경계를 고대비로 만듭니다.**
+    지도 제작의 케이싱과 같은 방식으로, 3px 색선 아래에 5px 잉크선을 깔아 좌우 1px씩
+    테두리를 남깁니다. 그래픽 객체의 경계 대비가 14.89:1이 되고 앰버 hue는 그대로 보입니다.
+
+    다크에서는 셋 다 이미 통과하므로 케이싱이 없습니다 — 없어도 되는 곳에 그리면 선이
+    두꺼워 보이기만 합니다.
+  */
+  --color-chart-casing: transparent;
+
   --font-sans: 'RF Sans', -apple-system, 'Malgun Gothic', sans-serif;
 
   /* 모션 — DESIGN.md §5 지연 예산표와 1:1 */
@@ -146,6 +165,9 @@
   --color-disabled: #7b8796;
 
   --color-accent: #1f4e79;
+
+  /* 새 값을 만들지 않는다 — 이미 있는 잉크색을 케이싱 역할에 물린다 */
+  --color-chart-casing: var(--color-text);
 
   --color-pitch: #f7faf8;
   --color-pitch-line: #2e7d5b;
@@ -914,6 +936,148 @@
     font-weight: 600;
     color: var(--color-text);
     cursor: pointer;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * S2b 분 단위 확률 라인차트 (F12)
+   * ------------------------------------------------------------------------- */
+  .winprob {
+    display: grid;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .winprob__caption {
+    font-size: 13px;
+    color: var(--color-text-3);
+  }
+
+  .winprob__tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .winprob__tab {
+    display: contents;
+  }
+
+  /* 라디오 자체는 숨기되 포커스는 살아 있어야 한다 — `display: none`이면 화살표 키
+     이동과 포커스 링이 함께 사라진다. 링은 아래 `:focus-visible` 규칙이 라벨에 그린다. */
+  .winprob__radio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .winprob__label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* 44px — 터치 타겟 하한 (P5). 세 탭이 한 손가락으로 눌린다 */
+    min-width: 56px;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-2);
+    cursor: pointer;
+  }
+
+  .winprob__radio:checked + .winprob__label {
+    border-color: var(--color-brand-lit);
+    color: var(--color-text);
+  }
+
+  .winprob__radio:focus-visible + .winprob__label {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .winprob__plot {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 8px;
+  }
+
+  .winprob__yaxis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    /* 글자의 중심이 눈금선에 맞도록 위아래로 반 줄씩 당긴다 */
+    margin: -7px 0;
+    list-style: none;
+    text-align: right;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-4);
+  }
+
+  .winprob__canvas {
+    position: relative;
+    /* 세로 220px 고정 — 확률 1%p가 2.2px이라 375px 폭에서도 꺾임이 보인다 */
+    height: 220px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .winprob__canvas svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .winprob__grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+  }
+
+  .winprob__half {
+    stroke: var(--color-line);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+  }
+
+  /* 득점 시각. 결과 3색을 쓰지 않는다 — 이 세로선은 "누가 넣었나"가 아니라
+     "여기서 선이 꺾인다"만 말하고, 득점/실점의 구분은 아래 경기 기록이 글자로 전한다. */
+  .winprob__event {
+    stroke: var(--color-text-4);
+    stroke-width: 1;
+  }
+
+  /* 선택되지 않은 계열은 접근성 트리에서도 빠진다 (`display: none`) — 스크린리더가
+     안 보이는 두 계열의 aria-label까지 읽는 일이 없다. */
+  .winprob__series {
+    display: none;
+  }
+
+  .winprob__casing {
+    stroke: var(--color-chart-casing);
+  }
+
+  .winprob:has(#winprob-win:checked) .winprob__series[data-outcome='win'],
+  .winprob:has(#winprob-draw:checked) .winprob__series[data-outcome='draw'],
+  .winprob:has(#winprob-lose:checked) .winprob__series[data-outcome='lose'] {
+    display: block;
+  }
+
+  .winprob__xaxis {
+    display: flex;
+    justify-content: space-between;
+    /* y축 폭(32px) + 간격(8px)만큼 밀어 캔버스와 눈금이 맞는다 */
+    margin-left: 40px;
+    list-style: none;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-4);
   }
 }
 

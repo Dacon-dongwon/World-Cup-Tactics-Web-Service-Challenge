@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D-2c S2b 분 단위 확률 차트 · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>D-2c S2b 분 단위 확률 차트 — P21 회수 + F12 구현</h1>
+  <div class="meta">
+    📅 <b>2026-07-28 (KST)</b> · 🌿 브랜치 <b>main (로컬)</b> · F12 구현 <b>완료</b> · 클라이언트 JS 증가 <b>0 B</b> · 동결 팔레트 값 변경 <b>0건</b>
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>⚠️ 이 블록의 전제 — GitHub 계정 정지</h2>
+    <ul>
+      <li><span class="tag t-blocked">차단</span><div><b>원격 명령 전면 중단</b><div class="sub"><code>gh auth status</code> = <code>token in keyring is invalid</code>. <code>push</code>·<code>pull</code>·PR 생성 전부 불가. 이 블록은 <b>로컬 커밋만</b> 수행했습니다</div></div></li>
+      <li><span class="tag t-done">조치</span><div><b>미머지·미푸시 작업을 로컬 <code>main</code>에 통합</b><div class="sub">PR #36(<code>d148e6f</code> S2a 리플레이) fast-forward · 미푸시 <code>3dde216</code>(P21 적재) · <code>b67ea05</code>(자동 머지 규칙 폐기) cherry-pick. <b>원 브랜치 포인터는 전부 보존</b>해 계정 해제 후 GitHub 쪽 PR #36을 그대로 머지할 수 있습니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔬 P21 리서치 — 착수 전 회수 (자체 리서치 · 당일 적재·회수)</h2>
+    <p class="sub">
+      F12는 "실제 라인 = 빌드 타임 사전 계산"으로 설계돼 있는데 <b>그 값을 만드는 식이 어느 문서에도 없었습니다.</b>
+      B3이 동결한 모델은 킥오프 확률만 냅니다.
+    </p>
+    <table>
+      <tr><th>질문</th><th>회수 결과</th><th>이 세션에 미친 영향</th></tr>
+      <tr>
+        <td>in-play 확률의 표준 유도 형태</td>
+        <td>arXiv:1811.03931 — 독립 포아송 + <b>잔여시간 비례</b>(<code>S_t^i = N_t^i + λ_i(T−t)</code>), 최종 스코어 전체에 대한 포아송 곱 합산</td>
+        <td>채택. 두 포아송의 차 = <b>Skellam</b>이므로 현재 득실차 <code>d</code>에 대해 <code>P(d + X − Y &gt; 0)</code> 로 정리</td>
+      </tr>
+      <tr>
+        <td>득점 강도는 시간에 균일한가</td>
+        <td><b>아니다</b>. 로컬 실측(월드컵 남자 22개 대회 964경기 2,538골): <b>후반/전반 1.280</b>. 하프타임 잔여강도 실측 <b>0.5615</b> vs 균일 0.5000</td>
+        <td>균일 가정 <b>기각</b> — 5분 구간 실측 프로파일로 <code>R(t)</code> 구성. 체코전 67분 승 확률이 <b>+2.9%p</b> 달라짐</td>
+      </tr>
+      <tr>
+        <td>Dixon-Coles τ를 잔여 경기에 쓰나</td>
+        <td>τ는 <b>최종</b> 저득점 4칸 보정. "63분 이후의 잔여 득점"이라는 다른 과정에 옮길 근거 없음</td>
+        <td>타임라인은 잔여 득점에 <b>순수 독립 포아송</b>. τ 효과는 앵커 λ가 흡수</td>
+      </tr>
+      <tr>
+        <td>차트의 기준은 어느 헤드인가</td>
+        <td>모델 파일의 두 헤드가 불일치 — per-context TV <b>체코 0.047 · 멕시코 0.081 · 남아공 0.043</b>. λ0을 쓰면 멕시코전 킥오프 승률이 <b>S1 패널 9% vs 차트 17%</b></td>
+        <td><b>outcome 헤드 앵커링</b> 채택 — 킥오프에서 baseline을 정확히 재현하는 λ 쌍 역산(2식 2미지수, 잔차 &lt; 1e-12)</td>
+      </tr>
+      <tr>
+        <td>공개 사례와 우리 입력의 격차</td>
+        <td>inpredictable(시간·득실차·<b>사전 확률</b>)과 <b>입력 3종이 동일</b>. Robberechts et al.의 경기 상태 피처는 이벤트 데이터 전제 — P10이 StatsBomb 재업로드 금지</td>
+        <td>스코어 의존 강도·퇴장 <b>미도입</b>. 추정하지 않은 계수를 넣으면 그것이 곧 "없는 데이터"</td>
+      </tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>✅ 로컬 자체 검증 4종</h2>
+    <table>
+      <tr><th>검증</th><th>방법</th><th>결과</th></tr>
+      <tr><td>격자 합 = 몬테카를로</td><td>λ·득실차 4조합 × 200만 표본</td><td>최대 절대오차 <b>2.9e-4</b> (표본오차 수준) ✓</td></tr>
+      <tr><td>앵커 λ*가 baseline 재현</td><td>3경기 전부 역산 후 대조</td><td>잔차 <b>&lt; 1e-12</b> ✓</td></tr>
+      <tr><td>종료 지점이 실제 결과로 수렴</td><td>90'에서 잔여 λ=0</td><td>체코 승 1.000 · 멕시코 패 1.000 · 남아공 패 1.000 ✓ <span class="sub">(코드가 강제한 게 아니라 <b>식의 성질</b>)</span></td></tr>
+      <tr><td>월드컵 골 시각 분포</td><td><code>jfjelstul/goals.csv</code> 전수</td><td>964경기 2,538골 · 후반/전반 1.280 ✓ <span class="sub">여자 8개 대회 855골은 제외(분포 다름)</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>🎨 설계 결정</h2>
+    <ul>
+      <li><span class="tag t-done">확정</span><div><b>차트 = 선택된 결과 1계열 + 결과 탭</b><div class="sub">P20의 3결과 체계를 3선 동시 표기로 풀지 않았습니다. 375px에서 3계열 × 2시나리오 = 6선은 안 읽히고, 승 1선만 그리면 무승부가 사라집니다. D-1이 확률 배열에 세운 결과 탭 규약을 확장 — <b>"한 화면에 결과색 하나"도 유지</b></div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>클라이언트 JS 0 — 라디오 버튼 + CSS <code>:has()</code></b><div class="sub">탭 상태에 <code>useState</code>를 쓰면 91점×3결과 배열이 RSC 페이로드에 실리고 하이드레이션이 붙습니다. 라디오는 화살표 키 이동·그룹 낭독을 브라우저에서 그냥 받고 <b>JS가 죽어도 차트가 남습니다</b>(F08-R5와 같은 원칙). 실측: <code>/replay/[matchId]</code> <b>631 B 유지</b></div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>축 눈금 글자는 SVG 밖 HTML</b><div class="sub"><code>preserveAspectRatio="none"</code>으로 늘리면 SVG 안 글자도 늘어납니다 — 720px 기준 12px 글자가 343px 화면에서 <b>5.7px</b>. 글자를 밖으로 빼고 선만 <code>vector-effect</code>로 굵기 고정</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>선 케이싱으로 대비 문제를 색을 바꾸지 않고 해결</b><div class="sub">실측: 무(#C98A21)가 라이트에서 <b>어떤 기존 배경 토큰으로도 3:1을 못 넘음</b>(#EEF1F5 2.60 · #FFFFFF 2.94). 앰버를 어둡게 = 동결 팔레트 변경, 무승부만 다른 색 = 결과 3색 의미 고정 붕괴. → <b>색이 아니라 경계</b>를 고대비로(5px 잉크 + 3px 결과색, 경계 대비 14.89:1). 다크는 셋 다 통과(3.63/6.17/3.17)라 케이싱 없음</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>득점 분의 값은 "득점 이후"</b><div class="sub">한 분에 두 값(전·후)을 두면 x가 같은 점이 둘이 되어 자료 구조가 화면 사정을 떠안습니다. <b>선분의 기울기로 사건을 드러내는 쪽</b>을 택했습니다 — 91점 격자에서 1분은 약 7.7px라 급락이 수직에 가깝게 보입니다</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>차트가 이벤트 목록보다 위</b><div class="sub">WCAG 1.4.11 완화 조항의 문구가 "a table that <b>follows</b> the graph"입니다 — 대응물이 그림 뒤에 와야 대응물입니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📐 브라우저 실측 (dev 서버)</h2>
+    <table>
+      <tr><th>항목</th><th>측정</th><th>판정</th></tr>
+      <tr><td>375×812 (모바일)</td><td>캔버스 303×220 · 가로 스크롤 0 · 결과 탭 3개 전부 <b>44px</b></td><td>통과</td></tr>
+      <tr><td>1280 (데스크톱)</td><td>캔버스 696×220 · 가로 스크롤 0</td><td>통과</td></tr>
+      <tr><td>계열 전환</td><td>무 탭 클릭 → <code>win:none / draw:block / lose:none</code> · 활성 테두리 #7FB3E0 · 활성 글자 #FFF</td><td>통과 (JS 0)</td></tr>
+      <tr><td>선 대비 (다크 #10161F)</td><td>승 3.63 · 무 6.17 · 패 3.17</td><td>1.4.11 3:1 충족</td></tr>
+      <tr><td>선 대비 (라이트 #EEF1F5)</td><td>승 4.41 · <b>무 2.60</b> · 패 5.05 → 케이싱 경계 <b>14.89</b></td><td>케이싱으로 해소</td></tr>
+      <tr><td>대체 텍스트</td><td>"체코전 승 확률의 분 단위 추이, 킥오프 49%, 59분 실점 직후 7%, 67분 득점 직후 26%, 80분 득점 직후 92%, 종료 100%"</td><td>평가 어휘 0 (비하 금지 정합)</td></tr>
+      <tr><td>콘솔 오류</td><td>0건</td><td>통과</td></tr>
+    </table>
+    <p class="sub">⚠️ 이 환경에서 브라우저 창이 화면에 표시되지 않아 <b>스크린샷은 확보하지 못했습니다.</b> 위 수치는 전부 DOM·computed style·getBoundingClientRect 실측입니다.</p>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <ul>
+      <li><span class="tag t-done">통과</span><div><b><code>npm test</code> — 8파일 149테스트</b><div class="sub">신규 <code>tests/winprob.test.ts</code> 22건: 잔여강도 단조성·범위 방어 · 확률 합 1 · λ=0 결과 확정 · 득실차 단조 · 앵커 재현 · <b>재현 불가 목표에는 던짐</b> · 커밋된 <code>matches.json</code>의 킥오프=baseline·종료=실제 스코어 대조</div></div></li>
+      <li><span class="tag t-done">통과</span><div><code>npm run typecheck</code> · <code>npm run lint</code> (경고 0) · <code>npm run build</code></div></li>
+      <li><span class="tag t-done">통과</span><div><b><code>npm run gate</code> 3종 전량</b><div class="sub">G2 스키마에 <b>3값 합=1 <code>refine</code></b> 추가 — 사전 계산 산출물이 조용히 왜곡되면 게이트가 잡습니다</div></div></li>
+      <li><span class="tag t-done">확인</span><div><b>결정성</b> — <code>npm run build:winprob</code> 재실행 시 <code>git diff</code> 무변화<div class="sub">난수·시각·부동소수 누적 순서 의존 없음. 산출물을 커밋한 채로 검증할 수 있는 조건</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⚠️ 남긴 것 · 리스크</h2>
+    <ul>
+      <li><span class="tag t-blocked">이관</span><div><b>앵커 λ*의 총 득점 기대치가 score 헤드보다 15~19% 낮다</b><div class="sub">체코 2.384→1.933 · 멕시코 1.556→1.322 · 남아공 2.396→1.987 (월드컵 실측 경기당 2.633골보다도 낮음). 화면이 총 득점을 표시하지 않아 지금은 드러나지 않지만 <b>F11이 스코어라인을 표시하기로 하면 재검토 필요</b></div></div></li>
+      <li><span class="tag t-blocked">주의</span><div><b>모델 교체 시 <code>npm run build:winprob</code> 재실행 의무</b><div class="sub">06장 GBDT로 baseline이 바뀌는데 재실행을 빼먹으면 S1 패널과 S2b 차트의 킥오프가 갈립니다. <code>tests/winprob.test.ts</code>가 커밋된 산출물을 baseline과 대조해 잡습니다</div></div></li>
+      <li><span class="tag t-blocked">이관</span><div><b>S1 선수 토큰 링 대비 미달 유지</b>(라이트 1.58 · 다크 2.04) · <code>--color-text-4</code> 다크 2.94 <div class="sub">D-2b에서 분리한 별도 과제 — 이번 블록 범위 밖</div></div></li>
+      <li><span class="tag t-blocked">차단</span><div><b>G1 대조 목록 <code>data/gate/real-names.txt</code> 소실 — 8/2 최종 커밋 전 복구 필수</b></div></li>
+      <li><span class="tag t-blocked">주의</span><div><b>8/3 10:00 이후 커밋·머지 = 실격</b> · 남은 5일 · <b>계정 정지가 해제되지 않으면 푸시 자체가 불가</b></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>➡️ 다음</h2>
+    <ul>
+      <li><span class="tag t-progress">NEXT</span><div>D-2d S2b 개입 — F11(이벤트 행 → 개입점 선택 → 재추론) + 차트 시나리오 라인(파선)<div class="sub">타임라인 행은 이미 <code>min-height: 44px</code>로 자리를 잡아 뒀습니다(D-2b). 시나리오 라인은 개입 시점 이후 구간만 그리고, 산출식은 P21의 같은 함수에 <b>조정된 λ</b>를 넣는 것</div></div></li>
+      <li><span class="tag t-todo">TODO</span><div>D-2e S3 공유 수신 랜딩 + F13~F16 (공유 4종)</div></li>
+      <li><span class="tag t-todo">TODO</span><div>B6 GBDT 업그레이드 — 노트북 04~09. 완료 후 <code>build:winprob</code> 재실행</div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 월드컵 전술 웹서비스 챌린지 · D-2c 작업 로그</footer>
+</div>
+</body>
+</html>

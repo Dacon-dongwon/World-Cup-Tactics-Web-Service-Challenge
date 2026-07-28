@@ -159,6 +159,12 @@ npm run dev          # http://localhost:3000
 | `npm test` | Vitest 단위 테스트 |
 | `npm run typecheck` | TypeScript strict 검사 |
 | `npm run gate` | **제출 게이트**(실명·참조 무결성·라이선스) — 실패하면 커밋하지 않습니다 |
+| `npm run build:winprob` | 리플레이 3경기의 분 단위 확률을 다시 계산해 `matches.json`에 굳힙니다 |
+
+`build:winprob`는 **모델 파일을 교체하면 반드시 다시 돌려야 합니다.** 안 돌리면
+전술보드가 보여 주는 킥오프 확률과 리플레이 차트의 시작점이 갈립니다 —
+`npm test`가 커밋된 산출물을 모델의 기준값과 대조해 그 상태를 잡습니다.
+산출식과 근거는 [findings/P21](docs/research/findings/P21-분단위사후확률.md).
 
 `npm run gate`의 실명 검사(G1)는 **커밋되지 않는 로컬 대조 목록**
 (`data/gate/real-names.txt`)을 읽습니다. 이 파일이 없으면 게이트는 통과가 아니라
@@ -200,6 +206,7 @@ public/
 ├── model/        학습된 ONNX 모델 · 스코어 파라미터
 └── ort/          ONNX Runtime Web wasm (자체 호스팅)
 scripts/gates/    제출 게이트 (G1 실명 · G2 참조 무결성 · G3 라이선스)
+scripts/build-winprob.ts  리플레이 분 단위 확률 사전 계산 (F12)
 notebooks/        ML 학습 파이프라인 (수집 → EDA → FE → 모델 → 평가 → 보고)
 docs/             대회요강 · 기획 문서 · 리서치 원장
 ```

@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "build:winprob": "node scripts/build-winprob.ts",
     "gate": "node scripts/gates/index.ts",
     "gate:names": "node scripts/gates/names.ts",
     "gate:refs": "node scripts/gates/refs.ts",
