@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D-2d S2b 감독 개입 (F11) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>D-2d S2b 감독 개입 (F11) — 리플레이 4종 완성 + 배포 경로 확보</h1>
+  <div class="meta">
+    📅 <b>2026-07-28 (KST)</b> · 🌿 브랜치 <b>main (로컬)</b> · F11 구현 <b>완료</b> · 리플레이 F09·F10·F11·F12 <b>4종 전부</b> · 동결 팔레트 값 변경 <b>0건</b>
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🚨 배포 경로 연구 — 결론: 배포는 막히지 않았다, 트리거만 막혔다</h2>
+    <table>
+      <tr><th>확인</th><th>실측</th><th>판정</th></tr>
+      <tr><td>배포 URL 루트</td><td>정상 (<code>c24951c</code> 시점 화면)</td><td>살아 있음</td></tr>
+      <tr><td>배포 URL <code>/replay</code></td><td><b>404</b></td><td>S2a 이후가 배포에 없음</td></tr>
+      <tr><td>GitHub 저장소 페이지</td><td>익명으로 정상 (36 commits)</td><td><b>요강 "저장소 링크 접근 가능" 충족</b> — 저장소가 <code>Dacon-Organization</code> 소유라 개인 계정 정지와 무관</td></tr>
+      <tr><td><code>vercel whoami</code></td><td><code>No existing credentials found</code></td><td>CLI 자격증명 없음</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-done">해법</span><div><b>Vercel CLI 직접 배포</b> — <code>vercel link</code> → <code>vercel --prod</code><div class="sub">CLI는 <b>Git을 전혀 거치지 않고</b> 로컬 디렉터리를 프로덕션에 올립니다. 프로젝트가 Git 연동돼 있어도 별개 경로입니다. 비대화식은 <code>--token</code>. <b>새 프로젝트를 만들면 안 됩니다</b> — 프로덕션 도메인이 바뀌면 제출한 URL이 죽습니다</div></div></li>
+      <li><span class="tag t-blocked">경고</span><div><b>Vercel 계정도 함께 잠길 수 있다</b><div class="sub">CLI 로그인은 브라우저의 Vercel 세션을 쓰는 디바이스 플로우이고, CLI 이메일 로그인은 <b>2026-02-26부터 지원 종료</b>. 계정을 "Continue with GitHub"로만 만들었다면 지금 Vercel에도 못 들어갈 수 있습니다. <b>세션이 살아 있는 동안 Passkey/Google 추가 + API 토큰 발급</b>이 최우선</div></div></li>
+      <li><span class="tag t-blocked">판단</span><div><b>계정 해제를 기다리는 것은 계획이 아니다</b><div class="sub">공개 사례 기준 이의신청 처리 <b>3~7 영업일</b>, 1~2주도 보고됨. 7/28 기준 마감까지 남은 영업일은 <b>4일</b>. 이의신청(<code>support.github.com/contact/reinstatement</code>)은 <b>1건만</b> 넣고 같은 스레드에서 후속하며, <b>대회 운영진에 사전 공유</b>가 필요합니다</div></div></li>
+      <li><span class="tag t-done">조치</span><div><b>번들 백업</b> — 전체 히스토리를 레포 밖 파일 하나로<div class="sub"><code>git bundle create ../_backup/*.bundle --all</code> (7.7 MB). 커밋 author/committer 날짜가 보존되므로 <b>작업이 마감 전에 끝났다는 증빙</b>으로도 씁니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⚠️ 명세가 없는 데이터를 전제하고 있었다 (F11-R1)</h2>
+    <p class="sub">
+      F11-R1은 "해당 시점의 <b>실제 배치</b>를 초기값으로 제시한다"고 정합니다. 그런데
+      <code>matches.json</code>에는 <b>분 단위 라인업이 없습니다</b> — 이벤트만 있습니다.
+    </p>
+    <ul>
+      <li><span class="tag t-done">결정</span><div><b>선수 개별 드래그(F02·F03)를 개입 대상에서 제외</b><div class="sub">63분의 실제 배치를 만들어 제시하면 그것이 곧 P20(모멘텀 차트)·P21(근거 없는 곡선)이 두 번 기각한 <b>"없는 데이터를 그럴듯하게 그리는 것"</b>입니다. 포메이션 프리셋과 슬라이더 4종은 실제 배치를 주장하지 않는 <b>감독 지시 그 자체</b>라 데이터 없이도 정직합니다</div></div></li>
+      <li><span class="tag t-done">결정</span><div><b>화면이 스스로 사유를 밝힌다</b><div class="sub">"분 단위 실제 라인업 데이터가 없어 <b>기본 배치</b>에서 시작합니다" — 없는 것을 숨기지 않고, 왜 안 보여 주는지를 말합니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🐛 실측이 잡은 결함 — 다른 기준의 두 수가 나란히 서 있었다</h2>
+    <p class="sub">
+      브라우저에서 63분 개입을 실행하니 비교 패널이 <b>실제 승 9%</b> 옆에 <b>시나리오 승 67%</b>를
+      띄웠습니다. 그런데 같은 화면의 차트 대체 텍스트는 시나리오 63분을 <b>12%</b>로 읽고 있었습니다.
+    </p>
+    <table>
+      <tr><th></th><th>고치기 전</th><th>고친 뒤</th></tr>
+      <tr><td>실제 열</td><td>63' 기준 승 9 · 무 28 · 패 64</td><td>승 9 · 무 27 · 패 64 <span class="sub">(정수 배분 통일)</span></td></tr>
+      <tr><td>시나리오 열</td><td><b>승 67</b> · 무 21 · 패 12 <span class="sub">(경기 전체 기준)</span></td><td><b>승 12</b> · 무 29 · 패 59 <span class="sub">(63' 조건부 — 차트와 일치)</span></td></tr>
+      <tr><td>경기 전체 확률</td><td>대표 숫자 자리를 차지</td><td>이름을 달고 아래로 — <b>Wilson 밴드가 실제로 설명하는 대상</b></td></tr>
+    </table>
+    <p class="sub">
+      원인은 엔진의 <code>p</code>가 <b>킥오프부터의 경기 전체 확률</b>이라는 것입니다. 조건부 확률이
+      필요한 자리에 그것을 놓으면 비교 자체가 거짓이 됩니다. 대표 숫자를 <code>scenario.timeline[0]</code>
+      으로 교체하고, <code>.compare__basis</code>로 <b>기준을 수보다 먼저</b> 읽히게 했습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🎨 설계 결정</h2>
+    <ul>
+      <li><span class="tag t-done">확정</span><div><b>시나리오는 개입 분의 스코어에서 얼어붙는다</b><div class="sub">"그때 다르게 했다면 이후가 달라졌을 것"이 개입의 전제인데, 실제로 일어난 이후 사건을 얹으면 전제가 무너집니다. 63분 개입이면 0-1에서 멈춘 채 남은 27분을 갑니다 — <b>두 라인이 갈라지는 모양 자체가 무엇이 사실이고 무엇이 가정인지</b>를 말합니다</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>시나리오는 같은 색의 파선</b><div class="sub">색을 바꾸면 한 화면에 승 색이 둘이 되어 결과 3색의 의미 고정이 깨집니다. 선 종류는 색맹 대응에서도 살아남습니다. 개입 분에는 강조색 세로선 — <b>이 선 오른쪽이 가정</b>이라는 것을 축이 먼저 말합니다</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>오버레이가 아니라 인라인 섹션</b><div class="sub">375px에서 오버레이는 차트를 가립니다. 개입의 요점이 두 라인이 갈라지는 것을 보는 것이므로 조작 중 차트가 보여야 합니다 — D-1이 S1에서 세운 원칙과 같습니다</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>실제/시나리오 두 열은 같은 규격</b><div class="sub">한쪽을 크게 하면 그 자체가 우열 표기가 됩니다 (F11-R3)</div></div></li>
+      <li><span class="tag t-done">확정</span><div><b>산출 경로를 하나로</b> — 실제 라인과 시나리오 라인이 같은 함수를 쓴다<div class="sub">다른 것은 λ뿐입니다(실제=동결 baseline, 시나리오=조정된 전술의 예측). 경로가 갈라지면 두 라인을 나란히 두는 것 자체가 근거를 잃습니다. 테스트가 이 동치를 검증합니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📐 브라우저 실측</h2>
+    <table>
+      <tr><th>항목</th><th>측정</th><th>판정</th></tr>
+      <tr><td>F11-R4 (안 바꾸면 계산 없음)</td><td>패널 열림 · 시나리오 라인 <b>0개</b> · "바꾸면 나타납니다" 안내</td><td>통과</td></tr>
+      <tr><td>F11-R2 (변경 → 재예측)</td><td>슬라이더 100 → 시나리오 <b>3계열 전부</b> 생성 · 밴드 5,000회</td><td>통과</td></tr>
+      <tr><td>F11-R5 (다른 시점 선택)</td><td>63'→65' 전환 시 전술·시나리오 <b>초기화</b>, 진행 중 계산 취소</td><td>통과</td></tr>
+      <tr><td>F11-R6 (범위 제한)</td><td>89' 초과 분에는 개입 버튼 없음 (현 데이터는 전부 ≤80')</td><td>통과</td></tr>
+      <tr><td>375×812 (모바일)</td><td>가로 스크롤 0 · 캔버스 303×220 · 비교 2열 <b>세로 적층</b> · 행 44px / 버튼 36px</td><td>통과</td></tr>
+      <tr><td>차트↔패널 정합</td><td>차트 대체 텍스트 "63분 개입 시점 <b>12%</b>" = 패널 "승 <b>12</b>"</td><td>통과 (수정 후)</td></tr>
+      <tr><td>번들</td><td><code>/replay/[matchId]</code> 631 B → <b>4.58 kB</b> (First Load 107 → 147 kB)</td><td>예측 엔진 편입분</td></tr>
+    </table>
+    <p class="sub">⚠️ 브라우저 창이 이 환경에서 표시되지 않아 <b>스크린샷은 확보하지 못했습니다.</b> 위 수치는 전부 DOM·computed style 실측입니다.</p>
+    <p class="sub">📌 도중에 <code>npm run build</code>가 dev 서버와 <code>.next</code>를 공유해 캐시가 깨졌고(<code>Cannot find module './vendor-chunks/next.js'</code>) 하이드레이션이 통째로 죽었습니다. 코드 결함이 아니라 <b>환경 문제</b>였고, 서버 정지 → <code>.next</code> 삭제 → 재기동으로 해소했습니다. <b>이후 빌드는 dev 서버를 내린 뒤에 돌립니다.</b></p>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <ul>
+      <li><span class="tag t-done">통과</span><div><b><code>npm test</code> — 149 → 154건</b><div class="sub">신규 5건: 개입 분부터 90'까지만 · <b>개입 이후 실제 득점 미반영</b> · 같은 baseline이면 실제 라인의 그 점과 일치(경로 단일성) · 유리해지면 라인이 위로 · 범위 밖 개입 분 절단</div></div></li>
+      <li><span class="tag t-done">통과</span><div><code>npm run typecheck</code> · <code>npm run lint</code>(경고 0) · <code>npm run gate</code> 3종 · <code>npm run build</code></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>➡️ 다음</h2>
+    <ul>
+      <li><span class="tag t-progress">NEXT</span><div><b>배포 URL 최신화</b> — <code>vercel link</code> → <code>vercel --prod</code><div class="sub">사용자 브라우저 세션이 필요합니다(에이전트가 대신 로그인할 수 없음). <b>이것이 지금 가장 급한 항목</b> — 심사는 배포 URL 기준입니다</div></div></li>
+      <li><span class="tag t-todo">TODO</span><div>D-2e S3 공유 — F13(URL 인코딩) · F14(OG) · F15(공유 3계층) · F16(내 전술 카드)<div class="sub">F11의 개입 상태(<code>matchId</code>·분·전술)가 F13 인코딩 대상으로 이미 정리돼 있습니다</div></div></li>
+      <li><span class="tag t-todo">TODO</span><div>B6 GBDT 업그레이드 — 완료 후 <code>npm run build:winprob</code> 재실행 필수</div></li>
+      <li><span class="tag t-blocked">차단</span><div><b>G1 대조 목록 <code>data/gate/real-names.txt</code> 소실 — 8/2 최종 커밋 전 복구 필수</b></div></li>
+      <li><span class="tag t-blocked">주의</span><div><b>8/3 10:00 이후 저장소 커밋 이력 = 실격</b> · 남은 5일 · <b>계정 해제 없이는 푸시 불가</b></div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 월드컵 전술 웹서비스 챌린지 · D-2d 작업 로그</footer>
+</div>
+</body>
+</html>

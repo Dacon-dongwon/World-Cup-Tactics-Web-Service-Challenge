@@ -15,11 +15,18 @@ const OUTCOMES: readonly { key: Outcome; color: string }[] = [
 const MINUTE_TICKS = [0, 15, 30, 45, 60, 75, 90] as const;
 const PROB_TICKS = [100, 75, 50, 25, 0] as const;
 
+export interface ChartScenario {
+  fromMinute: number;
+  timeline: WinProbPoint[];
+}
+
 interface WinProbChartProps {
   timeline: WinProbPoint[];
   /** 득점 분 — 세로 눈금과 점의 위치 */
   goals: { minute: number; team: 'kor' | 'opp' }[];
   opponentName: string;
+  /** F11 개입 시나리오. `null`이면 실제 라인만 그린다 */
+  scenario?: ChartScenario | null;
 }
 
 function x(minute: number): number {
@@ -89,7 +96,7 @@ function describe(timeline: WinProbPoint[], goals: WinProbChartProps['goals'], o
  * table that follows the graph")을 이 차트 **아래의 경기 기록 목록**이 만족시킵니다.
  * 각 계열에는 분·수치를 담은 `aria-label`이 따로 붙습니다.
  */
-export function WinProbChart({ timeline, goals, opponentName }: WinProbChartProps) {
+export function WinProbChart({ timeline, goals, opponentName, scenario = null }: WinProbChartProps) {
   if (timeline.length === 0) {
     // 빈 차트 상자를 만들지 않는다 — 사전 계산이 안 된 상태는 화면에서 사라진다
     return null;
@@ -98,7 +105,16 @@ export function WinProbChart({ timeline, goals, opponentName }: WinProbChartProp
   return (
     <figure className="winprob">
       <figcaption className="winprob__caption">
-        분 단위 확률 — 킥오프 시점 값은 전술보드가 보여 주는 값과 같습니다
+        {scenario ? (
+          <>
+            <span className="winprob__key winprob__key--solid">실선 실제 경기</span>
+            <span className="winprob__key winprob__key--dashed">
+              파선 {scenario.fromMinute}&apos; 개입 시나리오
+            </span>
+          </>
+        ) : (
+          '분 단위 확률 — 킥오프 시점 값은 전술보드가 보여 주는 값과 같습니다'
+        )}
       </figcaption>
 
       <div className="winprob__tabs" role="radiogroup" aria-label="표시할 결과">
@@ -163,6 +179,17 @@ export function WinProbChart({ timeline, goals, opponentName }: WinProbChartProp
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+            {/* 개입 시점 — 여기서부터 오른쪽이 가정이라는 것을 축이 먼저 말한다 */}
+            {scenario ? (
+              <line
+                className="winprob__pivot"
+                x1={x(scenario.fromMinute)}
+                x2={x(scenario.fromMinute)}
+                y1={0}
+                y2={VIEW_H}
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : null}
           </svg>
 
           {/* 계열은 SVG를 따로 겹친다 — 눈금은 한 번만 그리고 선만 교체된다 */}
@@ -174,7 +201,14 @@ export function WinProbChart({ timeline, goals, opponentName }: WinProbChartProp
               viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
               preserveAspectRatio="none"
               role="img"
-              aria-label={`${opponentName}전 ${describe(timeline, goals, key)}`}
+              aria-label={
+                `${opponentName}전 ${describe(timeline, goals, key)}` +
+                (scenario
+                  ? `. 개입 시나리오(파선): ${scenario.fromMinute}분 개입 시점 ` +
+                    `${Math.round((scenario.timeline[0]?.[key] ?? 0) * 100)}%에서 시작해 ` +
+                    `종료 ${Math.round((scenario.timeline[scenario.timeline.length - 1]?.[key] ?? 0) * 100)}%`
+                  : '')
+              }
             >
               {/* 케이싱(외곽선)이 먼저 깔린다 — 얇은 선의 대비 문제를 색을 바꾸지 않고
                   푸는 방법. 근거와 실측은 globals.css의 `--color-chart-casing` 주석. */}
@@ -194,6 +228,19 @@ export function WinProbChart({ timeline, goals, opponentName }: WinProbChartProp
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
               />
+              {/* 시나리오는 **파선**입니다 — 색을 바꾸면 결과 3색의 의미 고정이 깨지고
+                  (같은 화면에 승 색이 둘), 선 종류는 색맹 대응에서도 살아남습니다. */}
+              {scenario ? (
+                <path
+                  className="winprob__scenario"
+                  d={pathOf(scenario.timeline, key)}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ) : null}
             </svg>
           ))}
         </div>

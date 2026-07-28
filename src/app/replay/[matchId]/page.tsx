@@ -4,11 +4,10 @@ import { redirect } from 'next/navigation';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Flag } from '@/components/replay/Flag';
-import { WinProbChart } from '@/components/replay/WinProbChart';
+import { ReplayBoard } from '@/components/replay/ReplayBoard';
 import { getPlayer, matches, playersFile } from '@/lib/data';
 import {
   OUTCOME_LABEL,
-  formatActors,
   formatDatePair,
   outcomeOf,
   parseScore,
@@ -116,36 +115,30 @@ export default async function ReplayMatchPage({ params }: PageProps) {
         </dl>
       ) : null}
 
+      <noscript>
+        <p className="mt-4 rounded-lg border border-warn/50 bg-surface p-3 text-[15px] text-text-2">
+          이 브라우저에서 JavaScript가 꺼져 있어 개입 기능을 쓸 수 없습니다. 아래 차트와
+          경기 기록은 그대로 볼 수 있습니다.
+        </p>
+      </noscript>
+
       {/* 차트가 목록보다 위에 있는 것은 WCAG 1.4.11 완화 조항의 문구 그대로입니다 —
           "a table that **follows** the graph". 대응물이 그림 뒤에 와야 대응물입니다. */}
-      <WinProbChart
+      <ReplayBoard
+        matchId={match.id}
+        opponentName={opponent.nameKo}
         timeline={match.winProbTimeline}
         goals={match.events
           .filter((event) => event.type === 'goal')
           .map((event) => ({ minute: event.minute, team: event.team }))}
-        opponentName={opponent.nameKo}
+        entries={entries}
+        scoreline={match.scoreline}
+        actualOutcome={outcome}
       />
-
-      <h2 className="mt-8 text-[15px] font-semibold">경기 기록</h2>
-      <ol className="timeline">
-        {entries.map((entry) => (
-          <li key={`${entry.minute}-${entry.kind}-${entry.actors.join('-')}`} className="timeline__row">
-            <span className="timeline__minute">{entry.minute}&apos;</span>
-            <span className="timeline__kind" data-kind={entry.kind}>
-              {entry.kind}
-            </span>
-            <span className="timeline__actors">{formatActors(entry)}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3 text-[12px] text-text-4">
-        확정된 기록만 표시합니다 — 출처가 상충하는 항목은 화면에 올리지 않습니다.
-      </p>
 
       <section className="next-step">
         <p className="text-[15px] text-text-2">
-          &lsquo;이 시점에 개입하기&rsquo;는 다음 단계에서 위 기록의 각 행에 들어옵니다 — 그때
-          차트에 시나리오 라인(파선)이 한 줄 더 붙습니다.
+          여기서 만든 시나리오를 링크로 공유하는 기능은 다음 단계에서 들어옵니다.
         </p>
         {/* 상대 이름을 링크에 넣지 않습니다 — S1은 아직 기본 상대(체코) 고정이라
             "{상대}전 전술 짜기"라고 적으면 화면이 지키지 못하는 약속이 됩니다.

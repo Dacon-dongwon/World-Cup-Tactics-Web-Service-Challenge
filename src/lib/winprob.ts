@@ -236,6 +236,44 @@ export function buildWinProbTimeline(
 }
 
 /**
+ * 개입 시나리오 타임라인 (F11) — 개입 분부터 90'까지
+ *
+ * ## 개입 이후의 득점을 반영하지 않는 것이 핵심이다
+ *
+ * 실제 라인은 63분 실점을 반영해 꺾입니다. 시나리오 라인은 **개입 분의 스코어에서 멈춘 채**
+ * 남은 시간을 갑니다 — "그때 다르게 했다면 이후가 달라졌을 것"이라는 게 개입의 전제인데,
+ * 실제로 일어난 이후 사건을 그대로 얹으면 그 전제가 무너집니다. 두 라인이 갈라지는 모양
+ * 자체가 "무엇이 사실이고 무엇이 가정인지"를 말합니다.
+ *
+ * ## 실제 라인과 같은 함수를 쓴다
+ *
+ * 다른 것은 λ뿐입니다 — 실제는 동결 baseline, 시나리오는 조정된 전술의 예측 결과.
+ * 산출 경로가 갈라지면 두 라인을 나란히 두는 것 자체가 근거를 잃습니다.
+ */
+export function buildScenarioTimeline(
+  goals: readonly TimelineGoal[],
+  scenarioBaseline: Probabilities,
+  fromMinute: number,
+): WinProbPoint[] {
+  const start = Math.min(Math.max(Math.round(fromMinute), 0), FULL_TIME_MINUTES);
+  const lambda = anchorLambda(scenarioBaseline);
+
+  // 개입 시점의 득실차에서 얼어붙는다
+  const scored = goals.filter((goal) => goal.minute <= start);
+  const goalDiff =
+    scored.filter((goal) => goal.team === 'kor').length -
+    scored.filter((goal) => goal.team === 'opp').length;
+
+  const points: WinProbPoint[] = [];
+  for (let minute = start; minute <= FULL_TIME_MINUTES; minute += 1) {
+    const ratio = remainingIntensityRatio(minute);
+    const probs = outcomeFromRemaining(lambda.kor * ratio, lambda.opp * ratio, goalDiff);
+    points.push({ minute, ...roundToUnitSum(probs) });
+  }
+  return points;
+}
+
+/**
  * 소수 4자리로 줄이되 합을 정확히 1로 유지한다
  *
  * 셋을 따로 반올림하면 합이 0.9999나 1.0001이 됩니다. 화면 쪽에서 정규화해도 되지만,

@@ -19,6 +19,7 @@ import {
   FULL_TIME_MINUTES,
   WC_GOAL_BUCKETS_5MIN,
   anchorLambda,
+  buildScenarioTimeline,
   buildWinProbTimeline,
   outcomeFromRemaining,
   remainingIntensityRatio,
@@ -146,6 +147,54 @@ describe('buildWinProbTimeline — 타임라인 성질', () => {
 
     const conceded = buildWinProbTimeline([{ minute: 60, team: 'opp' }], baseline);
     expect((conceded[60]?.win ?? 1) - (conceded[59]?.win ?? 0)).toBeLessThan(-0.2);
+  });
+});
+
+describe('buildScenarioTimeline — F11 개입 시나리오', () => {
+  const baseline: Probabilities = { win: 0.489686, draw: 0.299343, lose: 0.210971 };
+  const goals = [
+    { minute: 59, team: 'opp' },
+    { minute: 67, team: 'kor' },
+    { minute: 80, team: 'kor' },
+  ] as const;
+
+  it('개입 분부터 90분까지만 만든다', () => {
+    const scenario = buildScenarioTimeline(goals, baseline, 63);
+    expect(scenario[0]?.minute).toBe(63);
+    expect(scenario[scenario.length - 1]?.minute).toBe(FULL_TIME_MINUTES);
+    expect(scenario).toHaveLength(FULL_TIME_MINUTES - 63 + 1);
+  });
+
+  it('개입 이후의 실제 득점을 반영하지 않는다 — 시나리오의 전제', () => {
+    // 63분에 개입하면 스코어는 0-1에서 얼어붙는다. 67'·80' 득점은 시나리오에 없다.
+    const scenario = buildScenarioTimeline(goals, baseline, 63);
+    const atGoal = scenario.find((point) => point.minute === 67);
+    const before = scenario.find((point) => point.minute === 66);
+    // 실제 라인이라면 67분에 급등한다. 시나리오는 매끄럽게 이어져야 한다
+    expect(Math.abs((atGoal?.win ?? 0) - (before?.win ?? 0))).toBeLessThan(0.02);
+
+    // 0-1로 얼어붙었으므로 종료 시점은 패 확정이다
+    expect(scenario[scenario.length - 1]?.lose).toBe(1);
+  });
+
+  it('같은 baseline·같은 분이면 실제 라인의 그 점과 일치한다 (경로가 하나임을 확인)', () => {
+    const actual = buildWinProbTimeline(goals, baseline);
+    const scenario = buildScenarioTimeline(goals, baseline, 63);
+    const a = actual.find((point) => point.minute === 63);
+    expect(scenario[0]?.win).toBeCloseTo(a?.win ?? 0, 6);
+    expect(scenario[0]?.draw).toBeCloseTo(a?.draw ?? 0, 6);
+  });
+
+  it('전술이 유리해지면 시나리오 라인이 위로 간다', () => {
+    const better: Probabilities = { win: 0.62, draw: 0.24, lose: 0.14 };
+    const base = buildScenarioTimeline(goals, baseline, 63);
+    const lifted = buildScenarioTimeline(goals, better, 63);
+    expect(lifted[0]?.win ?? 0).toBeGreaterThan(base[0]?.win ?? 0);
+  });
+
+  it('범위를 벗어난 개입 분은 잘린다', () => {
+    expect(buildScenarioTimeline(goals, baseline, 120)).toHaveLength(1);
+    expect(buildScenarioTimeline(goals, baseline, -10)[0]?.minute).toBe(0);
   });
 });
 
