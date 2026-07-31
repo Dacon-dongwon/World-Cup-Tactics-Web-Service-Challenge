@@ -1369,20 +1369,7 @@
     color: var(--color-text-4);
   }
 
-  .share__open {
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: 8px;
-    border: 1px solid var(--color-line);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--color-text);
-    cursor: pointer;
-  }
-
-  .share__panel {
-    margin-top: 12px;
-  }
+  /* 진입 버튼 `.share__open`의 규격은 `.usage-guide__button` 규칙군에 병기돼 있습니다 (F21) */
 
   .share__basis,
   .share__note {
@@ -1396,7 +1383,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 12px;
   }
 
   .share__primary,
@@ -1503,14 +1489,17 @@
    * 여유가 47px뿐이라 버튼을 넣으면 `h1`이 잘리기 때문입니다 — 헤더 예산 52px은 "조작하는
    * 내내 확률이 보인다"를 위해 106px에서 깎아 확보한 값이라 되돌려 쓰지 않습니다.
    *
-   * 전환 효과는 넣지 않습니다. `<dialog>`의 개폐는 `display` 전환이라 자연스러운 애니메이션을
-   * 만들려면 `@starting-style`까지 동원해야 하는데, 얻는 것이 없는 자리에서
-   * `prefers-reduced-motion`과의 접점을 하나 더 만들 이유가 없습니다.
+   * 처음에는 전환 효과를 넣지 않았습니다 — "얻는 것이 없는 자리에서
+   * `prefers-reduced-motion`과의 접점을 하나 더 만들 이유가 없다"는 판단이었습니다.
+   * F21에서 모달이 셋이 되고 공유가 주 경로가 되면서 그 전제가 바뀌어 **여는 전환만**
+   * 넣었습니다 (아래 `@starting-style` 블록 주석 참조). 접점 걱정은 전역 규약이 흡수합니다.
    * ------------------------------------------------------------------------- */
-  /* 전술 로그(F19)의 인라인 버튼도 같은 규격을 씁니다 — 값을 복제하면 두 곳이 갈라집니다 */
+  /* 전술 로그(F19)의 인라인 버튼과 공유 진입 버튼(F21)도 같은 규격을 씁니다 —
+     값을 복제하면 세 곳이 갈라집니다 */
   .usage-guide__button,
   .tactics-log__action,
-  .tactics-log__danger {
+  .tactics-log__danger,
+  .share__open {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -1523,6 +1512,18 @@
     background-color: var(--color-surface);
     font-size: 13px;
     color: var(--color-text-2);
+  }
+
+  /*
+    공유는 이 줄의 **주 동작**이라 한 단 굵습니다. 상자 규격(높이·모서리·테두리·배경)은 위에서
+    같이 받고, 여기서는 글자만 갈라집니다 — 나란히 선 두 버튼의 상자가 어긋나면 바로 보입니다.
+    위 규칙군보다 **뒤에** 있어야 덮어씁니다(같은 특이도라 순서가 승패를 가릅니다).
+  */
+  .share__open {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
   }
 
   .usage-guide__button:hover,
@@ -1553,7 +1554,8 @@
   }
 
   .usage-guide__dialog,
-  .tactics-log__dialog {
+  .tactics-log__dialog,
+  .share__dialog {
     /* 기본 `<dialog>`는 정중앙 고정이라 작은 화면에서 위아래가 잘린다 */
     max-width: min(560px, calc(100vw - 32px));
     max-height: calc(100dvh - 48px);
@@ -1564,23 +1566,70 @@
     background-color: var(--color-surface);
     color: var(--color-text);
     overflow: hidden;
+    /*
+      여는 전환 (F21) — **투명도는 건드리지 않는다**
+
+      F18에서는 "전환 효과를 넣지 않는다"로 정했고 사유는 **"얻는 것이 없는 자리"** 였습니다.
+      모달이 셋이 되고 그중 공유가 주 경로가 되면서 그 전제가 바뀌었습니다 — 큰 카드가 예고
+      없이 화면 한가운데에 나타나면 어디서 온 것인지 읽히지 않습니다.
+
+      움직이는 것은 `translate` **하나뿐**입니다. 흔한 구성은 `opacity: 0`에서 시작해
+      `display`·`overlay`에 `allow-discrete`를 거는 것인데, 그 구성의 실패 모드는 **모달이
+      통째로 보이지 않는 것**입니다. 실측 환경(브라우저 페인이 프레임을 만들지 않아
+      `document.hidden === true`)에서 전환 진행을 관측할 수 없었으므로, 눈으로 확인하지 못한
+      효과에 "보이느냐 마느냐"를 걸지 않습니다. 이 구성이 멈추면 상자가 8px 아래에 설 뿐이고
+      **읽고 누르는 데 아무 지장이 없습니다.**
+
+      정지 상태(`translate: 0 0`)가 기본값이라 `@starting-style`을 모르는 브라우저는 그냥
+      제자리에서 즉시 뜹니다. 닫는 전환은 없습니다 — 그쪽까지 하려면 위의 `allow-discrete`
+      조합이 필요하고, 얻는 것(120ms의 여운)에 비해 실패 표면이 큽니다.
+
+      `prefers-reduced-motion`은 파일 끝 전역 규약이 `transition-duration: 0.01ms !important`로
+      덮으므로 여기서 분기하지 않습니다 — 그 설정에서는 즉시 뜨고 **기능은 그대로**입니다.
+      120ms는 `TacticsBoard`의 `TRANSITION_MS`·DESIGN.md §5 토큰 스냅과 같은 값입니다.
+    */
+    translate: 0 0;
+    transition: translate 120ms ease-out;
+  }
+
+  @starting-style {
+    .usage-guide__dialog[open],
+    .tactics-log__dialog[open],
+    .share__dialog[open] {
+      translate: 0 8px;
+    }
   }
 
   .usage-guide__dialog::backdrop,
-  .tactics-log__dialog::backdrop {
-    /* 동결 팔레트를 건드리지 않는 중립 암막 — 배경이 무엇이든 같은 정도로 물러난다 */
+  .tactics-log__dialog::backdrop,
+  .share__dialog::backdrop {
+    /* 동결 팔레트를 건드리지 않는 중립 암막 — 배경이 무엇이든 같은 정도로 물러난다.
+       암막은 페이드인해도 안전합니다: 멈춰서 투명하게 남더라도 모달 본체는 그대로 보이고,
+       잃는 것은 배경이 어두워지는 정도뿐입니다 (본체에 투명도를 걸지 않는 것과 대비) */
     background-color: rgb(0 0 0 / 55%);
+    opacity: 1;
+    transition: opacity 120ms ease-out;
+  }
+
+  @starting-style {
+    .usage-guide__dialog[open]::backdrop,
+    .tactics-log__dialog[open]::backdrop,
+    .share__dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 
   .usage-guide__panel,
-  .tactics-log__panel {
+  .tactics-log__panel,
+  .share__panel {
     display: flex;
     flex-direction: column;
     max-height: calc(100dvh - 48px);
   }
 
   .usage-guide__head,
-  .tactics-log__head {
+  .tactics-log__head,
+  .share__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1590,7 +1639,8 @@
   }
 
   .usage-guide__close,
-  .tactics-log__close {
+  .tactics-log__close,
+  .share__close {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1604,7 +1654,8 @@
   }
 
   .usage-guide__close:hover,
-  .tactics-log__close:hover {
+  .tactics-log__close:hover,
+  .share__close:hover {
     color: var(--color-text);
   }
 
@@ -1647,11 +1698,24 @@
   }
 
   .usage-guide__foot,
-  .tactics-log__foot {
+  .tactics-log__foot,
+  .share__foot {
     padding: 12px 16px;
     border-top: 1px solid var(--color-line);
     font-size: 12px;
     color: var(--color-text-3);
+  }
+
+  /* 카드 미리보기가 길어지면 여기만 스크롤한다 — 제목과 실행 버튼은 자리에 남는다
+     (`.usage-guide__list`·`.tactics-log__body`와 같은 구성) */
+  .share__body {
+    overflow-y: auto;
+    padding: 12px 16px;
+  }
+
+  /* 본문 첫 요소의 위 여백은 `.share__body`의 padding이 이미 만든다 */
+  .share__body > :first-child {
+    margin-top: 0;
   }
 
   /* ---------------------------------------------------------------------------

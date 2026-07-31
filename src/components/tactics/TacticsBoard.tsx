@@ -745,11 +745,21 @@ export function TacticsBoard({
         />
 
         {/*
-          조작 안내 줄 — 서버가 그리는 한 줄과 F18 진입점이 같은 자리에 있습니다.
+          조작 안내 + 액션 줄 — 서버가 그리는 한 줄과 모달 진입점 둘이 같은 자리에 있습니다.
 
           사용법 버튼을 헤더가 아니라 여기 두는 이유는 375px에서 제목 오른쪽 여유가 47px뿐이라
-          버튼을 넣으면 `h1`이 잘리기 때문입니다. 이 자리는 실측상 모바일 y=551 · 데스크톱
-          y=442로 **양쪽 다 첫 화면 안**이고, 이미 조작 안내가 있는 맥락이라 의미도 맞습니다.
+          버튼을 넣으면 `h1`이 잘리기 때문입니다. 이 자리는 실측상 모바일 y=534 · 데스크톱
+          y=545로 **양쪽 다 첫 화면 안**이고, 이미 조작 안내가 있는 맥락이라 의미도 맞습니다.
+
+          ## 공유를 여기로 올린 이유 (F21 · F15-R7)
+
+          공유 시트는 우측 열 하단에 있었고 375×667 실측에서 문서 y=2379 — **네 번째 화면
+          끝**이었습니다. 요강이 "동적 인터랙션이 실제로 작동하지 않으면 평가 제외"라고 할 때,
+          찾지 못한 기능은 작동하지 않은 것과 결과가 같습니다. 진입점을 이 줄에 합류시키면
+          첫 화면 안으로 들어오고, **행 높이는 그대로입니다**(이미 44px 버튼 행이었습니다).
+
+          두 버튼을 나란히 두는 것이 맞는 이유: 둘 다 "이 화면에서 열 수 있는 것"이고, 둘 다
+          어떤 조작의 중간 단계가 아닙니다 (F18 §4의 모달 판정 기준).
         */}
         <div className="flex flex-col items-center gap-2">
           {/* 키보드 경로 안내 — 선택 상태에서 토큰이 aria-describedby 로 참조한다 */}
@@ -757,7 +767,10 @@ export function TacticsBoard({
             토큰을 끌거나, 탭해서 고른 뒤 목적지를 탭하세요. 키보드는 Space로 고르고 방향키로
             옮긴 뒤 Enter로 확정합니다.
           </p>
-          <UsageGuide />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <UsageGuide />
+            <ShareSheet state={shareState} />
+          </div>
         </div>
         {/* 조작 결과를 스크린리더에 알린다 — 조작마다 읽히지 않게 선택 시점에만 */}
         <p aria-live="polite" className="sr-only">
@@ -819,10 +832,7 @@ export function TacticsBoard({
             <PredictionDetails />
           </div>
 
-          <div className="control-group">
-            <ShareSheet state={shareState} />
-          </div>
-
+          {/* 공유는 피치 아래 액션 줄로 올라갔습니다 (F21) — 여기에는 예측만 남습니다 */}
           <PredictionDock opponentName={opponentName} />
         </div>
       </div>
