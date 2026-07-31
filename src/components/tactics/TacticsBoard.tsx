@@ -8,6 +8,7 @@ import { ShareSheet } from '@/components/share/ShareSheet';
 import { BenchPanel } from '@/components/tactics/BenchPanel';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
 import { SliderSheet } from '@/components/tactics/SliderSheet';
+import { TacticsLog } from '@/components/tactics/TacticsLog';
 import { formations, getFormation, getPlayer } from '@/lib/data';
 import {
   defaultLineup,
@@ -121,7 +122,11 @@ export function TacticsBoard({
   const positions = useTacticsStore((state) => state.positions);
   const sliders = useTacticsStore((state) => state.sliders);
   const lineup = useTacticsStore((state) => state.lineup);
+  const outgoing = useTacticsStore((state) => state.outgoing);
+  const history = useTacticsStore((state) => state.history);
   const substitute = useTacticsStore((state) => state.substitute);
+  const undo = useTacticsStore((state) => state.undo);
+  const resetTactics = useTacticsStore((state) => state.resetTactics);
   const selectedTokenIndex = useTacticsStore((state) => state.selectedTokenIndex);
   const setFormation = useTacticsStore((state) => state.setFormation);
   const movePlayer = useTacticsStore((state) => state.movePlayer);
@@ -340,6 +345,28 @@ export function TacticsBoard({
     },
     [substitute, commitWithStoreLineup, positions, sliders],
   );
+
+  /**
+   * 되돌리기·초기화의 커밋 (F19)
+   *
+   * 이 둘은 포메이션·좌표·지시·선발을 **한꺼번에** 바꾸므로, 클로저에 잡힌 `positions`·
+   * `sliders`를 쓰면 되돌리기 전 값으로 확률을 계산합니다. 스토어를 갱신한 직후 `getState()`로
+   * 읽는 것이 `commitWithStoreLineup`이 선발에 대해 하는 것과 같은 처리입니다.
+   */
+  const commitFromStore = useCallback(() => {
+    const next = useTacticsStore.getState();
+    commitWithStoreLineup(next.positions, next.sliders);
+  }, [commitWithStoreLineup]);
+
+  const handleUndo = useCallback(() => {
+    undo();
+    commitFromStore();
+  }, [undo, commitFromStore]);
+
+  const handleResetTactics = useCallback(() => {
+    resetTactics();
+    commitFromStore();
+  }, [resetTactics, commitFromStore]);
 
   const cancelDrag = useCallback(() => {
     dragRef.current = null;
@@ -706,6 +733,15 @@ export function TacticsBoard({
       <div className="min-w-0 lg:flex lg:items-start lg:gap-8">
         <section className="control-group lg:min-w-0 lg:flex-1">
           <h2 className="mb-3 text-[15px] font-semibold">전술</h2>
+
+          {/* F19 — 변경이 있을 때만 나타나는 줄. 되돌리기는 여기, 목록·초기화는 모달 안 */}
+          <TacticsLog
+            entries={history}
+            onUndo={handleUndo}
+            onReset={handleResetTactics}
+            fromLink={initialTactics !== null}
+          />
+
           <FormationPicker
             formations={formations}
             value={formationId}
@@ -718,7 +754,12 @@ export function TacticsBoard({
           {/* F17 — 벤치는 상시 노출한다. 모드 뒤에 숨기면 "벤치 15명이 화면에 없다"는
               원래 문제가 형태만 바꿔 남는다 (P22) */}
           <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--color-line)' }}>
-            <BenchPanel lineup={squad} slots={slots} onSubstitute={handleSubstitute} />
+            <BenchPanel
+              lineup={squad}
+              slots={slots}
+              outgoing={outgoing}
+              onSubstitute={handleSubstitute}
+            />
           </div>
         </section>
 
