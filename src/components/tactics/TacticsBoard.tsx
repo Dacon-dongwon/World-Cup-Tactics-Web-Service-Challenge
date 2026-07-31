@@ -9,7 +9,7 @@ import { BenchPanel } from '@/components/tactics/BenchPanel';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
 import { SliderSheet } from '@/components/tactics/SliderSheet';
 import { TacticsLog } from '@/components/tactics/TacticsLog';
-import { formations, getFormation, getPlayer } from '@/lib/data';
+import { defaults, formations, getFormation, getPlayer } from '@/lib/data';
 import {
   defaultLineup,
   lineupCodes,
@@ -34,7 +34,7 @@ import {
   shouldDegradePreview,
   type PreviewTier,
 } from '@/lib/tactics/preview';
-import { createCommitScheduler } from '@/lib/tactics/scheduler';
+import { COMMIT_DEBOUNCE_MS, createCommitScheduler } from '@/lib/tactics/scheduler';
 import { usePredictionStore } from '@/store/predictionStore';
 import { useTacticsStore } from '@/store/tacticsStore';
 import type {
@@ -102,10 +102,23 @@ export function TacticsBoard({
    *
    * 렌더 중 주입은 서버·클라이언트가 같은 입력(`initialTactics`)으로 같은 결과를 내므로
    * 하이드레이션도 어긋나지 않습니다. `useRef` 가드가 "한 번"을 보장합니다.
+   *
+   * ## 확률 씨앗도 같은 자리에서 놓는 이유 (F20-R5)
+   *
+   * 예측 스토어의 초기값 `INITIAL_PROBABILITIES`는 `defaults.precomputed`, 즉 **기본
+   * 상대(체코)의 값**입니다. `/?m=mex`로 곧장 들어오면 "멕시코전"인데 체코의 49%가 한 번
+   * 그려졌다가 9%대로 튑니다. 상대별 baseline이 `score-params.json`에 이미 있으므로
+   * 첫 페인트부터 제 값을 놓습니다 — F08-R1이 요구하는 "즉시 표시"는 **맞는 확률**을
+   * 즉시 표시하는 것입니다.
+   *
+   * 체코 baseline은 `defaults.precomputed`와 같은 값이라 기본 경로의 동작은 그대로입니다.
    */
   const seeded = useRef(false);
   if (!seeded.current) {
     seeded.current = true;
+    if (opponentMatchId !== defaults.opponentMatchId) {
+      usePredictionStore.getState().resetForMatch(getMatchContext(opponentMatchId).baseline);
+    }
     if (initialTactics) {
       // 링크의 선발 코드를 id로 옮긴다. v1 링크(`lineup: null`)는 기본 배정이 된다 (F17)
       const linkSlots = getFormation(initialTactics.formationId).slots;
@@ -211,9 +224,21 @@ export function TacticsBoard({
    */
   const commitRef = useRef<((snapshot: CommitSnapshot) => void) | null>(null);
 
+  /**
+   * 세대 워터마크 — 스케줄러가 다시 만들어져도 뒤로 가지 않게 한다
+   *
+   * `scheduler`는 상대·포메이션·기준 스쿼드가 바뀌면 새로 만들어집니다. 세대가 그때마다
+   * 0으로 돌아가면 `setResult`의 "옛 세대 폐기"(F04-R4)가 새 결과를 옛 결과로 오인해
+   * 전부 버리고, 화면이 옛 확률에 얼어붙습니다. 예약 대기 중이던 스냅샷은 재생성 시
+   * `cancel()`되므로(아래 효과의 정리 함수) 커밋 시점에 표시하면 발급된 세대를 빠짐없이
+   * 덮습니다.
+   */
+  const generationMark = useRef(0);
+
   const scheduler = useMemo(
     () =>
       createCommitScheduler<CommitSnapshot>((snapshot, generation) => {
+        generationMark.current = generation;
         const context = getMatchContext(opponentMatchId);
         const result = adjust(
           {
@@ -238,7 +263,7 @@ export function TacticsBoard({
           lambda0: context.lambda0,
           generation,
         });
-      }),
+      }, COMMIT_DEBOUNCE_MS, generationMark.current),
     [opponentMatchId, slots, baselineAbilities, setContext],
   );
 
@@ -266,14 +291,6 @@ export function TacticsBoard({
     },
     [currentAbilities, playerRoles],
   );
-
-  // 첫 마운트에서 기본 상태의 컨텍스트를 한 번 만들어 둔다 — B5가 붙는 즉시
-  // 사용할 수 있고, 조정 계층이 항등이라 값은 사전 계산값과 같다 (F08-R3)
-  useEffect(() => {
-    scheduleCommit(positions, sliders);
-    // 의존성을 비우는 것은 의도다 — "첫 마운트 1회"가 요구사항
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // --- F04 시각 프리뷰 -------------------------------------------------------
   const preview = useMemo(() => {
@@ -357,6 +374,33 @@ export function TacticsBoard({
     const next = useTacticsStore.getState();
     commitWithStoreLineup(next.positions, next.sliders);
   }, [commitWithStoreLineup]);
+
+  /**
+   * 계산 전제가 바뀔 때마다 다시 커밋한다 (F01 · F08-R3 · F20-R5)
+   *
+   * 의존성이 `scheduler`인 것은 의도입니다. 스케줄러는 **상대·포메이션·기준 스쿼드**가
+   * 바뀔 때만 다시 만들어지므로, 그 정체성이 곧 "계산의 전제가 달라졌다"는 신호입니다.
+   *
+   * ## 왜 핸들러의 커밋만으로는 부족한가
+   *
+   * `handleFormationChange`는 이벤트 핸들러라 **리렌더 전에** 커밋을 예약합니다. 그 예약은
+   * 아직 옛 스케줄러에 걸려 있고, 곧이어 `slots`가 바뀌면서 새 스케줄러가 만들어지면 위
+   * 효과의 정리 함수가 옛 스케줄러를 `cancel()`합니다 — **예약이 통째로 사라집니다.**
+   * 프리셋을 바꿔도 확률이 그대로였던 원인이 이것이고, 여기서 다시 커밋해 되살립니다.
+   *
+   * 상대가 바뀐 경우에는 확률까지 새 상대의 사전 계산값으로 갈아끼웁니다. 소프트
+   * 내비게이션에서는 컴포넌트가 다시 마운트되지 않아 렌더 중 주입 블록(`seeded`)이 돌지
+   * 않으므로, 엔진 결과가 도착하기까지 옛 상대의 숫자가 새 제목 아래 남게 됩니다.
+   */
+  const seededMatch = useRef(opponentMatchId);
+  useEffect(() => {
+    if (seededMatch.current !== opponentMatchId) {
+      seededMatch.current = opponentMatchId;
+      usePredictionStore.getState().resetForMatch(getMatchContext(opponentMatchId).baseline);
+    }
+    commitFromStore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduler]);
 
   const handleUndo = useCallback(() => {
     undo();

@@ -27,13 +27,24 @@ export interface CommitScheduler<T> {
   readonly generation: number;
 }
 
+/**
+ * `startGeneration` — 세대를 이어받는 자리
+ *
+ * 스케줄러는 상대·포메이션이 바뀌면 **다시 만들어집니다**(`TacticsBoard`의 `useMemo` 의존성).
+ * 그때 세대가 0으로 돌아가면 새 결과의 세대가 스토어의 `appliedGeneration`보다 작아져
+ * **스토어가 새 결과를 전부 버립니다** — 화면이 옛 확률에 얼어붙습니다.
+ *
+ * 세대는 "이 스케줄러가 몇 번 예약했나"가 아니라 **"스토어와의 대화가 몇 번째인가"**라서,
+ * 이어받을 지점을 호출자가 넘깁니다. 기본값 0은 새 대화를 뜻합니다.
+ */
 export function createCommitScheduler<T>(
   onCommit: (snapshot: T, generation: number) => void,
   delayMs: number = COMMIT_DEBOUNCE_MS,
+  startGeneration: number = 0,
 ): CommitScheduler<T> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: { snapshot: T; generation: number } | null = null;
-  let generation = 0;
+  let generation = startGeneration;
 
   function clear(): void {
     if (timer !== null) {

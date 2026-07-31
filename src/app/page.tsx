@@ -1,9 +1,11 @@
 import Link from 'next/link';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { MatchChips } from '@/components/tactics/MatchChips';
 import { TacticsBoard } from '@/components/tactics/TacticsBoard';
 import { defaults, getMatch, playersFile } from '@/lib/data';
 import { decodeShareState, type ShareState } from '@/lib/share/state';
+import { resolveMatchParam } from '@/lib/tactics/match-select';
 
 /**
  * S1 전술보드 (F01·F02·F03·F04·F08)
@@ -29,6 +31,13 @@ import { decodeShareState, type ShareState } from '@/lib/share/state';
  * 상황에서 JS까지 죽어 있으면 안내가 통째로 사라집니다. 서버가 그리는 `role="status"`
  * 배너는 같은 문구를 같은 시점에 전달하면서 JS에 의존하지 않습니다.
  *
+ * ## F20 — 상대 경기는 `?m=`이 정한다
+ *
+ * 우선순위는 **`?s=` > `?m=` > 기본값**입니다. 공유 링크가 상대를 말하면 그것이 정본이고
+ * (F08-R6은 "URL 복원 상태를 우선"이라고만 말하므로 `?m=`이 그것을 덮으면 규칙이 뒤집힙니다)
+ * 상태 없는 진입에서만 `?m=`이 작동합니다. 모르는 값은 오류가 아니라 기본 상대로 흡수합니다
+ * — 주소창에서 손으로 고칠 수 있는 파라미터에 오류 화면을 물릴 이유가 없습니다 (F20-R2).
+ *
  * ## 헤더를 한 줄로 줄인 이유 (디자인 재설계 블록)
  *
  * 헤더가 106px(예산 52px의 2배)이었고, 그만큼 피치와 확률이 아래로 밀렸습니다. 설명문
@@ -48,7 +57,8 @@ export default async function Home({
   // `/t/[state]`가 읽지 못한 링크를 여기로 넘길 때 다는 표식
   const unreadable = params.link === 'unreadable' || (decoded !== null && !decoded.ok);
 
-  const matchId = initialTactics?.opponentMatchId ?? defaults.opponentMatchId;
+  const matchId =
+    initialTactics?.opponentMatchId ?? resolveMatchParam(params.m) ?? defaults.opponentMatchId;
   const match = getMatch(matchId);
   const opponent = playersFile.teams.find((team) => team.id === match.opponentId);
   const opponentName = opponent?.nameKo ?? '상대';
@@ -79,6 +89,12 @@ export default async function Home({
           <ThemeToggle />
         </div>
       </header>
+
+      {/* F20 — 헤더 바로 아래. "무슨 경기를 해볼지"가 피치보다 먼저 눈에 들어와야 하고,
+          이 자리라야 `h1`("같은 {상대}전, 다른 전술")이 바로 위에서 답을 확인해 줍니다.
+          빈 화면을 만들지 않으므로 F08-R1·R2는 그대로입니다 — 기본 상대가 이미 선택된
+          상태로 첫 페인트가 나옵니다. */}
+      <MatchChips current={matchId} />
 
       {unreadable ? (
         <p className="link-notice" role="status">

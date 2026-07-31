@@ -82,7 +82,17 @@ export function ReplayBoard({
   const degraded = usePredictionStore((state) => state.degraded);
   const status = usePredictionStore((state) => state.status);
 
-  const generation = useRef(0);
+  /**
+   * 세대는 **스토어와 공유**된다 — 0에서 시작하면 안 된다
+   *
+   * `usePredictionStore`는 모듈 싱글턴이라 S1과 같은 스토어입니다. S1에서 조작하다가
+   * 헤더의 "리플레이"로 넘어오면(U2 1단계) `appliedGeneration`이 이미 올라가 있고,
+   * 여기서 0부터 세면 첫 개입 결과가 "옛 세대"로 오인돼 버려집니다 — 개입해도 확률이
+   * 그대로인 화면이 됩니다. 하드 로드로 들어오면 스토어가 새것이라 드러나지 않습니다.
+   *
+   * `scheduler.ts`의 `startGeneration`과 같은 이유이고 같은 처방입니다.
+   */
+  const generation = useRef(usePredictionStore.getState().appliedGeneration);
 
   /** 개입 시점의 실제 스코어 — 시나리오가 출발하는 사실 */
   const scoreAt = useCallback(
