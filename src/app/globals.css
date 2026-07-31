@@ -648,9 +648,30 @@
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
   }
 
+  /* 상대 경기 칩(F20) 변형 — 폭을 3등분하지 않고 내용만큼 씁니다.
+     `남아프리카공화국전`이 375px의 1/3(약 110px)에 들어가지 않는데, 축약명을 새로 만들면
+     팀 이름이 화면마다 달라집니다(MatchCard 주석의 "두 번째 사실" 금지). 대신 넘치면
+     줄바꿈합니다 — 가로 스크롤은 세 번째 칩이 있다는 사실 자체를 숨깁니다. */
+  .segmented--wrap {
+    flex-wrap: wrap;
+  }
+
+  .segmented--wrap .segment {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+
+  /* 앵커로 쓰이는 칩(F20)은 링크 밑줄을 물려받습니다 — 세그먼트는 밑줄 없는 컨트롤입니다 */
+  a.segment {
+    text-decoration: none;
+  }
+
   /* 라디오는 `sr-only`라 포커스 링이 자기 자신에게 걸립니다 — 보이는 것은 label이므로
-     label로 옮깁니다. 그러지 않으면 키보드 사용자에게 포커스가 보이지 않습니다. */
-  .segment:has(:focus-visible) {
+     label로 옮깁니다. 그러지 않으면 키보드 사용자에게 포커스가 보이지 않습니다.
+     앵커·버튼으로 쓰일 때는 자기 자신이 포커스 대상이라 `:has`가 걸리지 않으므로
+     `:focus-visible`을 함께 씁니다 (F20 칩). */
+  .segment:has(:focus-visible),
+  .segment:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }

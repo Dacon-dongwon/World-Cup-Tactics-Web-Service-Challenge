@@ -60,6 +60,19 @@ interface PredictionState {
   setProgress: (generation: number, progress: { done: number; total: number } | null) => void;
   setResult: (generation: number, result: EngineResult) => void;
   setDegraded: (degraded: boolean) => void;
+  /**
+   * 상대가 바뀌었다 — 새 상대의 사전 계산값으로 갈아끼운다 (F20-R5)
+   *
+   * F05-R2("추론 중에는 직전 결과를 유지한다")의 대상은 **같은 상대의 재계산**입니다.
+   * 상대가 바뀌면 직전 값은 다른 문제의 답이라, 체코의 49%가 "멕시코전" 제목 아래
+   * 남아 있게 됩니다. 상대별 baseline은 `score-params.json`에 이미 있으므로 F08-R3의
+   * "사전 계산 → 추론값 무단절 교체"를 경기 전환에 그대로 적용합니다.
+   *
+   * `band`·`frames`는 **버립니다** — 옛 상대의 시뮬레이션 산출물이라 새 확률과 짝이
+   * 맞지 않습니다. 반대로 `appliedGeneration`은 **건드리지 않습니다**: 되돌리면 늦게
+   * 도착한 옛 세대 결과가 새 화면을 덮어씁니다 (F04-R4).
+   */
+  resetForMatch: (p: Probabilities) => void;
 }
 
 export const usePredictionStore = create<PredictionState>()((set) => ({
@@ -101,4 +114,15 @@ export const usePredictionStore = create<PredictionState>()((set) => ({
     }),
 
   setDegraded: (degraded) => set({ degraded }),
+
+  resetForMatch: (p) =>
+    set({
+      p,
+      engine: null,
+      band: null,
+      frames: [],
+      iterations: null,
+      elapsedMs: null,
+      progress: null,
+    }),
 }));

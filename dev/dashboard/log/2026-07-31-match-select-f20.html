@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 4 — F20 상대 경기 선택 + 확률 동결 버그 2건 · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 4 — F20: <b>어느 경기를</b> 다시 짜 볼지 고르게 · 그리고 <b>얼어붙은 확률</b> 2건</h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/match-select</code> (기준 <code>781d514</code>)
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🚀 블록 시작 전 — F19 프로덕션 반영</h2>
+    <p class="sub" style="margin:0">
+      PR #5가 머지되어 <code>781d514</code>에서 <b>작업 착수 전에 먼저 배포</b>했습니다.
+      GitHub 연동이 죽어 있어 머지만으로는 배포되지 않습니다 — <code>vercel --prod</code> 직접 실행(READY).
+      익명 실측으로 <b>문자열</b> 판정: <code>IFAB 경기규칙 제3조</code> ·
+      <code>tactics-log__dialog</code> · <code>남은 교체</code> ·
+      <code>tactics-log__bar</code> · <code>되돌리기</code> 전부 <span class="ok">존재</span>.
+    </p>
+  </section>
+
+  <section>
+    <h2>🎯 무엇이 문제였나</h2>
+    <p class="sub" style="margin:0 0 10px">
+      사용자 요구: <b>"처음 들어갔을 때 무슨 경기를 해볼지 선택하는 화면이 제일 먼저 나오면 좋겠다."</b>
+      S1은 체코전 하나에 <b>고정</b>돼 있었습니다. 상대별 컨텍스트는 <code>score-params.json</code>에
+      셋 다 있는데(승 확률 <b>체코 49% · 멕시코 9% · 남아공 63%</b>) 나머지 둘은 리플레이를 거쳐야만
+      닿았습니다 — 같은 스쿼드로 세 개의 다른 난이도를 푸는 경험이 화면에 없었습니다.
+    </p>
+    <p class="sub" style="margin:0">
+      그런데 요구를 그대로 <b>랜딩 화면</b>으로 만들면 F08-R1(즉시 표시)·F08-R2(빈 보드 금지)·
+      화면흐름 §화면 상태 변형(<b>"빈 상태 = 설계상 부재"</b>)이 <b>동시에</b> 깨집니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>✅ 무엇을 했나 — 선택 화면이 아니라 선택 칩</h2>
+    <ul>
+      <li><span class="tag t-done">완료</span><div>
+        <b>헤더 바로 아래 경기 선택 칩 3개.</b> 기본 상대가 <b>이미 선택된 채로</b> 첫 페인트가
+        나오므로 F08은 한 글자도 안 고쳐도 되고, U4 1단계("즉시 완성 상태 화면")도 그대로 참입니다.
+        고친 것은 F08 §3의 <b>1차 노출 목록 한 줄</b>뿐.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>상태는 URL 쿼리(<code>/?m=mex</code>), 칩은 앵커.</b> 클라이언트 상태 0개 —
+        <code>h1</code>이 서버에 남고(F08-R5 구조 보존), <b>JS가 죽어도 경기 전환이 작동</b>합니다.
+        우선순위는 <code>?s=</code> &gt; <code>?m=</code> &gt; 기본값이라 F08-R6도 무손상.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>전환 순간 옛 상대의 숫자를 남기지 않음.</b> 새 상대 baseline으로 즉시 교체 →
+        엔진 결과가 무단절 대체(F08-R3을 경기 전환에 적용). 밴드·HOPs는 버리고
+        <code>appliedGeneration</code>은 <b>건드리지 않습니다</b>.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>전술은 전환을 넘어 유지</b> — "내가 짠 전술을 다른 상대에게 대 본다"가 이 기능의 요점.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        CSS는 기존 <code>.segmented</code>/<code>.segment</code> 재사용(<code>&lt;a&gt;</code>가 세 번째 마크업).
+        <b>값 복제 0건</b> — 변형 2줄 + <code>:focus-visible</code> 병기만 추가.
+      </div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔴 실측 중 발견 — 프로덕션에 살아 있던 확률 동결 버그 2건</h2>
+    <p class="sub" style="margin:0 0 10px">
+      요강 「<b>동적 인터랙션이 실제로 작동하지 않음 = 해당 기능 평가 제외</b>」에 직접 걸리는 결함이었습니다.
+      F20의 경기 전환도 같은 메커니즘을 타서 드러났습니다.
+    </p>
+    <table>
+      <tr><th>#</th><th>결함</th><th>원인</th></tr>
+      <tr>
+        <td>①</td>
+        <td><b>포메이션을 한 번 바꾸면 확률이 영구히 얼어붙음</b><br>
+          <span class="sub">그 뒤로는 슬라이더를 움직여도 갱신 안 됨</span></td>
+        <td>스케줄러는 상대·포메이션이 바뀌면 <code>useMemo</code>로 재생성되는데 <b>세대가 0으로 초기화</b>.
+          <code>setResult</code>의 <code>generation &lt; appliedGeneration</code> 폐기 규칙이
+          <b>새 결과를 옛 결과로 오인해 전부 버림</b></td>
+      </tr>
+      <tr>
+        <td>②</td>
+        <td><b>프리셋 전환 커밋이 매번 사라짐</b></td>
+        <td><code>handleFormationChange</code>는 이벤트 핸들러라 <b>리렌더 전에</b> 옛 스케줄러에 예약하는데,
+          곧이어 새 스케줄러가 생기며 정리 함수가 그것을 <code>cancel()</code></td>
+      </tr>
+      <tr>
+        <td>③</td>
+        <td><b>리플레이 첫 개입 결과가 버려짐</b><br>
+          <span class="sub">S1 → 헤더 "리플레이"로 진입한 경우(U2 1단계)</span></td>
+        <td>예측 스토어가 <b>모듈 싱글턴이라 S1과 공유</b>되는데 <code>ReplayBoard</code>는
+          <code>useRef(0)</code>부터 셈. 하드 로드로 들어가면 드러나지 않아 지금까지 미발견</td>
+      </tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      <b>처방</b>: <code>scheduler.ts</code>에 <code>startGeneration</code> 신설 + 워터마크 이어받기 ·
+      재커밋 트리거를 <code>[]</code>(첫 마운트) → <b><code>[scheduler]</code></b>(계산 전제 변경) ·
+      <code>ReplayBoard</code>는 스토어의 <code>appliedGeneration</code>에서 시작.
+      회귀 검사를 <code>tests/tactics.test.ts</code>에 고정했습니다.
+    </p>
+    <p class="sub" style="margin:8px 0 0">
+      <b>실측 전/후</b>: 수정 전 f433~f352 전부 <span class="bad">63% 고정</span> →
+      수정 후 <span class="ok">63 / 64 / 60 / 60</span>, f433 복귀 시 정확히 63 재현.
+    </p>
+  </section>
+
+  <section>
+    <h2>🔬 브라우저 실측 (dev)</h2>
+    <table>
+      <tr><th>확인</th><th>결과</th></tr>
+      <tr><td>첫 진입 칩 3개 · 체코 <code>aria-current="page"</code></td><td class="ok">통과 (49%)</td></tr>
+      <tr><td>멕시코 클릭 → 주소·<code>h1</code>·활성 칩·확률 동시 전환</td><td class="ok">49% → 9%</td></tr>
+      <tr><td>슬라이더5 · 남아공 → 멕시코 → 남아공 복귀</td><td class="ok">즉시 63%(baseline) → 안정 56%(엔진)</td></tr>
+      <tr><td><code>?m=zzz</code> 폴백 · 콘솔 에러</td><td class="ok">체코 49% · 에러 0</td></tr>
+      <tr><td><code>?s=</code>(멕시코) + <code>?m=cze</code> 우선순위</td><td class="ok">멕시코 활성 (F08-R6 유지)</td></tr>
+      <tr><td>375px — 칩 한 줄 배치 · 터치 타깃</td><td class="ok">81+93+153px 1행 · 40px</td></tr>
+      <tr><td>375px 최하단 스크롤 시 확률 도크</td><td class="ok">화면에 남음 (D-1 유지)</td></tr>
+      <tr><td>명도 대비 (다크 / 라이트)</td><td class="ok">4.50·16.39 / 5.52·16.87 — AA 충족</td></tr>
+      <tr><td>세로 비용</td><td class="ok">48px (추정 56px보다 적음)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>🧪 검증 전량</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td class="ok">267건 통과 (250 → +16 F20 +1 세대 회귀)</td></tr>
+      <tr><td><code>npm run typecheck</code></td><td class="ok">통과</td></tr>
+      <tr><td><code>npm run lint</code></td><td class="ok">경고·오류 0</td></tr>
+      <tr><td><code>npm run gate</code></td><td class="ok">G1~G3 전부 통과</td></tr>
+      <tr><td><code>npm run build</code></td><td class="ok">통과 · <code>/</code> 12.3 kB / 160 kB</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>📚 문서 반영 (버전업 없이 vNEXT 누적)</h2>
+    <ul>
+      <li><span class="tag t-done">신설</span><div><code>F20_경기_선택.md</code> — EARS 7건(IF-THEN <b>4건</b>)</div></li>
+      <li><span class="tag t-done">개정</span><div><b>F08</b> §3(1차 노출)·§4(<code>[NEEDS CLARIFICATION]</code> 해소)·§5(<b>F08-R7</b> 신설)</div></li>
+      <li><span class="tag t-done">개정</span><div><b>화면흐름</b> S1 골격·IA 표·U1 1b단계. <b>U4 1단계는 개정하지 않음</b>(여전히 참)</div></li>
+      <li><span class="tag t-done">개정</span><div>기능명세 인덱스 — "P1 — 경기 선택" 그룹 신설</div></li>
+      <li><span class="tag t-done">누적</span><div>vNEXT 변경노트 <b>8행</b> (F20 신설·F08 개정·확률 동결 결함 2건·F05-R2 적용 범위)</div></li>
+      <li><span class="tag t-done">기록</span><div>RESEARCH-LOG <b>D-2g 착수 판정 — 신규 적재 0건</b> (T1~T5 미발동 사유 표)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📋 다음 할 일</h2>
+    <ul>
+      <li><span class="tag t-todo">대기</span><div><b>요구 5</b> — 모달·애니메이션으로 UI 정리 (F08-R5·D-1·동결 팔레트 불가침)</div></li>
+      <li><span class="tag t-todo">대기</span><div><b>요구 4</b> — F10·F11·F12를 "재생→일시정지→개입→재개" 한 흐름으로 재조립</div></li>
+      <li><span class="tag t-blocked">위험</span><div>
+        <b>B8 통째로 남음</b> — 실기기 QA·시연 영상·문서 v1.1 일괄 버전업.
+        🔴 <b>8/2 18:00 KST까지 미착수면 요구 5·4 중단하고 B8로</b>
+      </div></li>
+      <li><span class="tag t-blocked">차단</span><div>저장소 <b>익명 404</b> — 요강 미충족. 소유자만 해소 가능</div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 블록 4 · 머지는 소유자가 GitHub 웹에서 Squash and Merge</footer>
+</div>
+</body>
+</html>

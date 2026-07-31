@@ -426,6 +426,37 @@ describe('커밋 스케줄러 (F04-R3·R4)', () => {
     expect(scheduler.generation).toBe(2);
   });
 
+  /**
+   * 재생성 회귀 — 이 검사가 없어서 프로덕션에 버그가 살아 있었습니다
+   *
+   * 스케줄러는 상대·포메이션이 바뀌면 다시 만들어집니다. 세대가 0으로 돌아가면
+   * `predictionStore.setResult`의 `generation < appliedGeneration` 폐기 규칙이 **새 결과를
+   * 옛 결과로 오인해** 전부 버리고, 포메이션을 바꾼 뒤로 확률이 영구히 얼어붙습니다.
+   */
+  it('startGeneration 을 이어받는다 — 재생성 후에도 세대가 뒤로 가지 않는다', () => {
+    const seen: number[] = [];
+    const first = createCommitScheduler<string>((_, generation) => seen.push(generation), 10);
+
+    first.schedule('a');
+    vi.advanceTimersByTime(10);
+    first.schedule('b');
+    vi.advanceTimersByTime(10);
+    expect(seen).toEqual([1, 2]);
+
+    // 포메이션·상대가 바뀌어 스케줄러가 다시 만들어진 상황
+    const rebuilt = createCommitScheduler<string>(
+      (_, generation) => seen.push(generation),
+      10,
+      first.generation,
+    );
+    rebuilt.schedule('c');
+    vi.advanceTimersByTime(10);
+
+    expect(seen).toEqual([1, 2, 3]);
+    // 스토어가 버리지 않으려면 직전 최대 세대보다 커야 한다
+    expect(seen[2]).toBeGreaterThan(first.generation);
+  });
+
   it('cancel 하면 커밋되지 않는다 (F02-R4 Esc · F02-R5 피치 밖 드롭)', () => {
     const commits: string[] = [];
     const scheduler = createCommitScheduler<string>((snapshot) => commits.push(snapshot), 160);
