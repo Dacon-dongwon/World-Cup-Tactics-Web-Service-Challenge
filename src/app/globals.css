@@ -1474,6 +1474,142 @@
     font-weight: 700;
     color: var(--color-bg);
   }
+
+  /* ---------------------------------------------------------------------------
+   * 사용법 안내 (F18)
+   *
+   * 진입점은 피치 아래 조작 안내 줄에 있습니다. 헤더가 아닌 이유는 375px에서 제목 오른쪽
+   * 여유가 47px뿐이라 버튼을 넣으면 `h1`이 잘리기 때문입니다 — 헤더 예산 52px은 "조작하는
+   * 내내 확률이 보인다"를 위해 106px에서 깎아 확보한 값이라 되돌려 쓰지 않습니다.
+   *
+   * 전환 효과는 넣지 않습니다. `<dialog>`의 개폐는 `display` 전환이라 자연스러운 애니메이션을
+   * 만들려면 `@starting-style`까지 동원해야 하는데, 얻는 것이 없는 자리에서
+   * `prefers-reduced-motion`과의 접점을 하나 더 만들 이유가 없습니다.
+   * ------------------------------------------------------------------------- */
+  .usage-guide__button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* 터치 타겟 하한 (P5 ≥1cm) — 글자는 13px이지만 누를 수 있는 넓이는 따로 확보한다 */
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    font-size: 13px;
+    color: var(--color-text-2);
+  }
+
+  .usage-guide__button:hover {
+    color: var(--color-text);
+  }
+
+  /* 첫 방문 표시 — 버튼 상자 **안쪽 모서리**에 겹쳐 그린다. 있고 없고가 레이아웃을 바꾸지 않는다 */
+  .usage-guide__dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--color-accent);
+  }
+
+  .usage-guide__dialog {
+    /* 기본 `<dialog>`는 정중앙 고정이라 작은 화면에서 위아래가 잘린다 */
+    max-width: min(560px, calc(100vw - 32px));
+    max-height: calc(100dvh - 48px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    overflow: hidden;
+  }
+
+  .usage-guide__dialog::backdrop {
+    /* 동결 팔레트를 건드리지 않는 중립 암막 — 배경이 무엇이든 같은 정도로 물러난다 */
+    background-color: rgb(0 0 0 / 55%);
+  }
+
+  .usage-guide__panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 48px);
+  }
+
+  .usage-guide__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .usage-guide__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--color-text-2);
+  }
+
+  .usage-guide__close:hover {
+    color: var(--color-text);
+  }
+
+  .usage-guide__list {
+    /* 내용이 길어지면 목록만 스크롤한다 — 제목은 자리에 남아 무엇을 보고 있는지 유지된다 */
+    overflow-y: auto;
+    padding: 4px 16px 16px;
+  }
+
+  .usage-guide__step {
+    padding-top: 16px;
+  }
+
+  .usage-guide__step + .usage-guide__step {
+    margin-top: 4px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .usage-guide__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    border-radius: 999px;
+    background-color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-bg);
+  }
+
+  .usage-guide__body {
+    margin-top: 6px;
+    /* 번호 폭(20) + 여백(8)만큼 들여써 제목 글자와 본문 첫 글자를 맞춘다 */
+    margin-left: 28px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--color-text-2);
+  }
+
+  .usage-guide__foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--color-line);
+    font-size: 12px;
+    color: var(--color-text-3);
+  }
 }
 
 /* 자동 애니메이션을 전부 끈다. HOPs는 정지 프레임 + 수동 넘김으로 강등된다

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { UsageGuide } from '@/components/guide/UsageGuide';
 import { Pitch } from '@/components/pitch/Pitch';
 import { PredictionDetails, PredictionDock } from '@/components/prediction/PredictionPanel';
 import { ShareSheet } from '@/components/share/ShareSheet';
@@ -672,11 +673,21 @@ export function TacticsBoard({
           onSurfaceClick={handleSurfaceClick}
         />
 
-        {/* 키보드 경로 안내 — 선택 상태에서 토큰이 aria-describedby 로 참조한다 */}
-        <p id="token-keyboard-help" className="text-center text-[13px] text-text-3">
-          토큰을 끌거나, 탭해서 고른 뒤 목적지를 탭하세요. 키보드는 Space로 고르고 방향키로
-          옮긴 뒤 Enter로 확정합니다.
-        </p>
+        {/*
+          조작 안내 줄 — 서버가 그리는 한 줄과 F18 진입점이 같은 자리에 있습니다.
+
+          사용법 버튼을 헤더가 아니라 여기 두는 이유는 375px에서 제목 오른쪽 여유가 47px뿐이라
+          버튼을 넣으면 `h1`이 잘리기 때문입니다. 이 자리는 실측상 모바일 y=551 · 데스크톱
+          y=442로 **양쪽 다 첫 화면 안**이고, 이미 조작 안내가 있는 맥락이라 의미도 맞습니다.
+        */}
+        <div className="flex flex-col items-center gap-2">
+          {/* 키보드 경로 안내 — 선택 상태에서 토큰이 aria-describedby 로 참조한다 */}
+          <p id="token-keyboard-help" className="text-center text-[13px] text-text-3">
+            토큰을 끌거나, 탭해서 고른 뒤 목적지를 탭하세요. 키보드는 Space로 고르고 방향키로
+            옮긴 뒤 Enter로 확정합니다.
+          </p>
+          <UsageGuide />
+        </div>
         {/* 조작 결과를 스크린리더에 알린다 — 조작마다 읽히지 않게 선택 시점에만 */}
         <p aria-live="polite" className="sr-only">
           {selectedPlayer

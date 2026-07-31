@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 2 — F18 사용법 안내 · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 2 — F18 사용법 안내: <b>첫 화면을 한 픽셀도 건드리지 않고</b> 안내를 둔다</h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/usage-guide</code> · 커밋 <code>4911b0d</code> (기준 <code>ccdd9d5</code>)
+  </div>
+  <div class="bar"><i style="width:95%"></i></div>
+
+  <section>
+    <h2>🚀 블록 시작 전 — F17 프로덕션 반영</h2>
+    <p class="sub" style="margin:0">
+      PR #3이 머지되어(<code>ccdd9d5</code> · 12:01 KST) <b>작업 착수 전에 먼저 배포</b>했습니다.
+      GitHub 연동이 죽어 있어 머지만으로는 배포되지 않습니다 — <code>vercel --prod</code> 직접 실행.
+      익명 실측: 루트 <span class="ok">200</span> · <code>/replay</code> <span class="ok">200</span> ·
+      루트 OG <b>27,022 B</b>(폴백과 동일 = 정상) · 화면에 <b>"선수 교체" 섹션 존재</b> 확인.
+    </p>
+  </section>
+
+  <section>
+    <h2>🎯 무엇이 문제였나</h2>
+    <p class="sub" style="margin:0 0 10px">
+      화면이 스스로 설명하는 것은 피치 아래 <b>한 줄</b>(드래그·탭·키보드)뿐이었습니다.
+      포메이션·슬라이더 4종·공유는 안내가 없고, <b>F17이 벤치를 더하면서 안내할 요소가 하나
+      늘었습니다.</b> 문서 높이도 자라(데스크톱 1,478px · 모바일 2,528px) "아래에 무엇이 있는지"
+      자체가 덜 보이는 상태였습니다.
+    </p>
+    <p class="sub" style="margin:0">
+      동시에 <b>F08 §3이 "별도 튜토리얼·코치마크 없음"이라고 못 박고 있었습니다.</b>
+      그래서 이 블록의 과제는 "안내를 추가한다"가 아니라 <b>"F08-R1을 깨지 않으면서 안내를 둔다"</b>였습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🔎 F08과의 관계 — 뒤집지 않고 범위를 확정</h2>
+    <table>
+      <tr><th>P5가 배제한 것</th><th>F18이 하는 것</th></tr>
+      <tr><td>첫 화면을 덮는 <b>자동</b> 오버레이 ("완성 상태에서 발견"을 방해)</td><td>사용자가 <b>눌러서</b> 여는 도움말 — 첫 페인트를 건드리지 않음</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      F08 §3을 <b>"자동으로 뜨는 튜토리얼·코치마크 없음"</b> 으로 범위 확정하고 온디맨드 경로를
+      F18로 분리했습니다. <b>F08-R1·R2·R5는 한 글자도 바뀌지 않습니다.</b>
+    </p>
+  </section>
+
+  <section>
+    <h2>📭 리서치 트리거 판정 — D-2f, 신규 적재 0건</h2>
+    <table>
+      <tr><th>후보 질문</th><th>트리거</th><th>판정</th></tr>
+      <tr><td>첫 진입 오버레이 온보딩이 필요한가?</td><td>T1·T2</td><td class="ok">P5 §온보딩이 이미 배제</td></tr>
+      <tr><td>온디맨드 도움말이 P5와 충돌하나?</td><td>T2</td><td class="ok">적용 범위 판정 — 사실 미상 아님</td></tr>
+      <tr><td>모달 접근성 요건</td><td>T4</td><td class="ok">P5 + 레포 선례 2건(F01·F17)</td></tr>
+      <tr><td><code>localStorage</code> 키 규약</td><td>T4</td><td class="ok"><code>rf-theme</code> 선례</td></tr>
+      <tr><td>"F08은 튜토리얼 없다더니?"</td><td>T5</td><td class="ok">문서화로 해소</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>⚠️ 브라우저 실측이 설계를 두 번 바꿨습니다</h2>
+    <ul>
+      <li><span class="tag t-progress">수정</span><div><b><code>dialog.close()</code>가 <code>close</code> 이벤트를 발화시키지 않았다</b><div class="sub">API 직접 호출로도 재현. 닫힘에 걸어 둔 기록이 통째로 죽어 <b>첫 방문 점이 사라지지 않고 저장도 안 됐습니다</b> → 기록을 <b>"여는 시점"</b>으로 옮김. 점의 목적은 "여기 안내가 있다"를 알리는 것이라 <b>연 순간 끝납니다</b></div></div></li>
+      <li><span class="tag t-progress">수정</span><div><b>신뢰된(<code>isTrusted</code>) Escape가 <code>cancel</code>을 만들지 않았다</b><div class="sub">키는 문서까지 도달했는데 네이티브 close request가 발생하지 않음 → <b>Esc 폴백을 직접</b> 달았습니다. 정상 브라우저에서는 네이티브가 먼저 닫고 우리 <code>close()</code>가 no-op이라 중복이 아니라 폴백</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>✅ 완료</h2>
+    <ul>
+      <li><span class="tag t-done">완료</span><div><b>자동으로 뜨지 않는 안내</b><div class="sub">첫 방문자에게는 버튼 <b>안에 겹쳐 그리는 점 하나</b>. 버튼 상자 크기가 변하지 않아 <b>레이아웃 시프트 0</b></div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>진입점을 헤더가 아니라 피치 아래로</b><div class="sub">실측 — 375px에서 <code>h1</code> 오른쪽 여유가 <b>47px</b>뿐이라 헤더에 넣으면 제목이 잘립니다. 헤더 예산 52px은 D-1이 106px에서 깎아 확보한 값이라 되돌려 쓰지 않음. 안내 줄은 양쪽 뷰포트에서 첫 화면 안(y=470)</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>JS 실패 시 죽은 버튼이 보이지 않는다</b><div class="sub">서버 렌더에서 <code>visibility: hidden</code> — 자리는 차지해 마운트에 밀리지 않고, 접근성 트리에서도 빠져 스크린리더가 헛읽지 않습니다(<code>ThemeToggle</code>의 빈 버튼과 같은 계열)</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>네이티브 <code>&lt;dialog&gt;</code> + <code>showModal()</code></b><div class="sub">포커스 트랩·포커스 반환·배경 비활성화를 브라우저가 보장 → 손으로 만들 때 생길 결함 표면 4개가 사라집니다. <b>모달이 정당한 이유</b>(조작의 중간 단계가 아님)를 주석에 남겨 F01·F17의 함정을 세 번째로 반복하지 않게 함</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>안내 문구를 화면 상수에서 파생</b><div class="sub">슬라이더는 <code>SLIDER_LABEL</code>·<code>SLIDER_HINT</code>, 포메이션은 <code>formations.json</code>. 손으로 옮겨 적으면 화면을 고칠 때 한쪽만 바뀌는데 <b>그 어긋남은 안내를 열어 본 사람만 발견</b>합니다</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>문서</b><div class="sub">F18 명세 신설(IF-THEN 4건) · F08 §3 범위 확정 · 기능명세 인덱스 · 화면흐름 S1·U4 · vNEXT 변경노트 7건 · RESEARCH-LOG D-2f</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td class="ok">228건 통과 (216 → +12 신규)</td></tr>
+      <tr><td><code>typecheck</code> / <code>lint</code></td><td class="ok">오류 0 / 경고 0</td></tr>
+      <tr><td><code>gate</code> G1~G3</td><td class="ok">전부 통과</td></tr>
+      <tr><td><code>build</code></td><td class="ok">성공 · <code>/</code> 158 kB First Load</td></tr>
+      <tr><td>F08-R1 (첫 페인트)</td><td class="ok">확률 유지 · 모달 <b>자동 개방 0</b></td></tr>
+      <tr><td>레이아웃 시프트</td><td class="ok">CLS <b>0</b> (엔트리 0건)</td></tr>
+      <tr><td>focus trap</td><td class="ok">Tab 4회 반복에도 안내 밖 이탈 0 · <code>:modal</code> true</td></tr>
+      <tr><td>닫기 3경로</td><td class="ok">닫기 버튼 · Esc(폴백) · 배경 클릭 — 전부 닫힘, 내용 클릭은 유지</td></tr>
+      <tr><td>포커스 반환</td><td class="ok">닫은 뒤 <code>activeElement</code> = 사용법 버튼</td></tr>
+      <tr><td>재방문 (F18-R6)</td><td class="ok">새로고침 후 점 없음 · 저장값 <code>1</code> 유지</td></tr>
+      <tr><td>반응형</td><td class="ok">375px 상자 343×764 뷰포트 안 · 가로 스크롤 0 · <code>h1</code> 잘림 없음 · 버튼 44px</td></tr>
+      <tr><td>명도 대비</td><td class="ok">다크 본문 5.86 / 고지 4.71 · 라이트 7.47 / 6.14 (전부 ≥4.5)</td></tr>
+      <tr><td>콘솔</td><td class="ok">오류 0</td></tr>
+      <tr><td>회귀 표면</td><td class="ok">OG 문구·<code>public/</code> 읽기·모델·인코딩 <b>무변</b> → 서브셋 재생성 불필요</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>⏭ 다음 할 일</h2>
+    <ul>
+      <li><span class="tag t-todo">대기</span><div><b>PR #4 머지</b> — 소유자가 웹에서 Squash and Merge<div class="sub">계정 제재로 Pull requests 탭이 비어 보입니다(GraphQL 0 / REST 정상) — 반드시 <b>직링크</b>로 접근</div></div></li>
+      <li><span class="tag t-todo">대기</span><div><b>머지 후 <code>vercel --prod</code></b><div class="sub">GitHub 연동이 죽어 머지만으로는 배포되지 않습니다. 8/3 10:00 마감 전 최종 커밋 뒤에도 반드시 재실행</div></div></li>
+      <li><span class="tag t-todo">대기</span><div><b>실기기 QA</b><div class="sub">iOS/Android 공유 시트·카카오 미리보기 · 안내 모달의 터치 타깃·스크린리더 흐름</div></div></li>
+      <li><span class="tag t-blocked">차단</span><div><b>저장소 익명 404</b><div class="sub">요강 「(필수) GitHub 저장소 링크」 미충족. 에이전트가 풀 수 없음 — 소유자만 해소 가능</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📮 리서치 원장</h2>
+    <p class="sub" style="margin:0">
+      <b>D-2f 판정 — 신규 적재 0건.</b> P5·F08이 온보딩 근거를 이미 덮고 있어 트리거가 발동하지
+      않았고, <b>왜 안 걸리는지</b>를 D-2e와 같은 표 형식으로 원장에 남겼습니다. 착수 후 실측으로
+      확정한 두 건(<code>close</code> 미발화 · Escape 미반응)은 외부 조사 대상이 아니라
+      <b>우리 실행 환경의 성질</b>이라 F18 §4.3·§4.4와 변경노트에 기록했습니다.
+      원장 대기 <b>0건</b>.
+    </p>
+  </section>
+
+  <footer>RE:FORMATION · 2026 월드컵 전술 웹서비스 · 블록 2 종료</footer>
+</div>
+</body>
+</html>
