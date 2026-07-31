@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { allocate100 } from '@/lib/prediction/allocate';
 import { WilsonBandRow } from '@/components/prediction/WilsonBandRow';
+import { PlaybackBar } from '@/components/replay/PlaybackBar';
 import { WinProbChart, type ChartScenario } from '@/components/replay/WinProbChart';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
@@ -13,7 +14,16 @@ import { usePredictionEngine } from '@/hooks/usePredictionEngine';
 import { adjust } from '@/lib/tactics/adjust';
 import { adjustConstants, getMatchContext } from '@/lib/tactics/constants';
 import { assignSquad } from '@/lib/tactics/geometry';
-import { OUTCOME_LABEL, formatActors, type Outcome, type TimelineEntry } from '@/lib/replay';
+import {
+  OUTCOME_LABEL,
+  PLAYBACK_LAST_MINUTE,
+  PLAYBACK_MS_PER_MINUTE,
+  formatActors,
+  nextPlayhead,
+  scoreAt,
+  type Outcome,
+  type TimelineEntry,
+} from '@/lib/replay';
 import { buildScenarioTimeline } from '@/lib/winprob';
 import { usePredictionStore } from '@/store/predictionStore';
 import type { ShareState } from '@/lib/share/state';
@@ -57,6 +67,17 @@ const LAST_INTERVENTION_MINUTE = 89;
  * 만들어 제시하면 그것이 곧 P20·P21이 두 번 기각한 "없는 데이터를 그럴듯하게 그리는 것"
  * 입니다. → **포메이션 프리셋과 슬라이더만** 개입 대상으로 둡니다. 이 둘은 실제 배치를
  * 주장하지 않는 **감독 지시 그 자체**라 데이터 없이도 정직합니다.
+ *
+ * ## F22 — 재생 헤드와 개입 시점은 **다른 상태다**
+ *
+ * `playhead`는 지금 보고 있는 분이고 `minute`은 개입을 건 분입니다. 둘을 하나로 합치면
+ * 개입한 뒤 재생을 재개하는 순간 개입이 풀립니다. 나눠 두면 헤드가 **시나리오 파선 위를
+ * 지나가고**, 그것이 "그때 다르게 했다면"을 시간으로 보여 주는 방법입니다.
+ *
+ * 이 분리가 없던 시절에는 개입 시점이 **이벤트가 있는 분으로 한정**돼 있었습니다 —
+ * 멕시코전은 골이 하나뿐이라 개입 지점도 **50분 하나**였습니다. 스크러버는 새 데이터를
+ * 만들지 않고 그 제약만 풉니다: `winProbTimeline`은 이미 0~90분 91점 사전 계산이고
+ * `buildScenarioTimeline`은 임의 분을 받습니다.
  */
 export function ReplayBoard({
   matchId,
@@ -72,6 +93,11 @@ export function ReplayBoard({
   const [sliders, setSliders] = useState<Sliders>(defaults.sliders);
   /** F11-R4 — 전술을 실제로 바꿨는가. 열어만 보고 닫으면 재예측이 없다 */
   const [touched, setTouched] = useState(false);
+
+  /** F22 재생 헤드 — 지금 보고 있는 분 (0~90). 개입 시점(`minute`)과 별개다 */
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [reduced, setReduced] = useState(false);
 
   const engine = usePredictionEngine();
   const setContext = usePredictionStore((state) => state.setContext);
@@ -94,17 +120,69 @@ export function ReplayBoard({
    */
   const generation = useRef(usePredictionStore.getState().appliedGeneration);
 
-  /** 개입 시점의 실제 스코어 — 시나리오가 출발하는 사실 */
-  const scoreAt = useCallback(
-    (at: number) => {
-      const scored = goals.filter((goal) => goal.minute <= at);
-      return {
-        kor: scored.filter((goal) => goal.team === 'kor').length,
-        opp: scored.filter((goal) => goal.team === 'opp').length,
-      };
-    },
-    [goals],
-  );
+  /**
+   * 타이머가 보는 최신값 — `setInterval` 콜백은 자기가 만들어진 시점의 클로저를 봅니다.
+   * `usePredictionEngine`의 `contextRef`와 같은 처리입니다. 사용자가 재생 중에 스크러버를
+   * 옮기면 렌더가 이 ref를 갱신하므로 다음 tick이 옮겨진 자리에서 이어집니다.
+   */
+  const playheadRef = useRef(playhead);
+  playheadRef.current = playhead;
+  const goalsRef = useRef(goals);
+  goalsRef.current = goals;
+
+  // OS 설정은 세션 중에도 바뀐다 — 바뀌면 돌던 재생이 즉시 멈춰야 한다 (HopsPlayer와 동일)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      setReduced(query.matches);
+      if (query.matches) setPlaying(false);
+    };
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  /**
+   * 재생 타이머 — 정지 판단을 **업데이터 밖**에서 한다
+   *
+   * `setPlayhead(current => …)` 안에서 `setPlaying(false)`를 부르면 업데이터가 순수하지
+   * 않아지고, StrictMode의 이중 호출에서 어긋납니다. 다음 분을 ref로 읽어 계산한 뒤
+   * 두 상태를 나란히 갱신합니다.
+   */
+  useEffect(() => {
+    if (!playing || reduced) return;
+    const id = setInterval(() => {
+      const step = nextPlayhead(playheadRef.current, goalsRef.current);
+      playheadRef.current = step.minute;
+      setPlayhead(step.minute);
+      if (step.pause) setPlaying(false);
+    }, PLAYBACK_MS_PER_MINUTE);
+    // 정리하지 않으면 재생을 껐다 켤 때 타이머가 중첩돼 속도가 배가 된다
+    return () => clearInterval(id);
+  }, [playing, reduced]);
+
+  const seek = useCallback((next: number) => {
+    const clamped = Math.min(PLAYBACK_LAST_MINUTE, Math.max(0, Math.round(next)));
+    playheadRef.current = clamped;
+    setPlayhead(clamped);
+    // 직접 옮기는 동안 타이머가 같이 밀면 손과 화면이 싸운다
+    setPlaying(false);
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    // 종료 지점에서 누르면 "처음부터"다 — 90분에 멈춘 채 재생을 눌러 아무 일도 일어나지
+    // 않는 버튼을 두지 않는다
+    if (playhead >= PLAYBACK_LAST_MINUTE) {
+      playheadRef.current = 0;
+      setPlayhead(0);
+    }
+    setPlaying(true);
+  }, [playing, playhead]);
 
   /**
    * 조정 계층 → 예측 엔진 (F05·F06 재사용 — 신규 추론 경로를 만들지 않는다)
@@ -173,6 +251,22 @@ export function ReplayBoard({
     [engine],
   );
 
+  /**
+   * 개입을 열면 재생이 멈춘다 (F22-R2) — 헤드는 그 자리에 남는다
+   *
+   * 이벤트 목록에서 눌렀을 때는 헤드도 그 분으로 데려옵니다. 차트의 헤드선이 개입선과
+   * 다른 데 있으면 "지금 어디를 보고 있는가"가 두 개가 되기 때문입니다.
+   */
+  const interveneAt = useCallback(
+    (next: number) => {
+      setPlaying(false);
+      playheadRef.current = next;
+      setPlayhead(next);
+      selectMinute(next);
+    },
+    [selectMinute],
+  );
+
   const closePanel = useCallback(() => {
     engine.cancel();
     setMinute(null);
@@ -234,6 +328,16 @@ export function ReplayBoard({
   const scenarioCounts = scenario?.timeline[0] ? allocate100(scenario.timeline[0]) : null;
   const actualCounts = actualAt ? allocate100(actualAt) : null;
 
+  /**
+   * 재생에 손을 댔는가 — 킥오프에 멈춰 있는 상태를 "진행 중"으로 그리지 않는다
+   *
+   * 헤드선과 경기 기록의 지나감 표시는 둘 다 이 값에 걸립니다. 초기 상태(0분·정지)에서
+   * 목록 전체를 "아직 일어나지 않음"으로 흐리면 **이미 끝난 경기를 미래로 그리는 것**이
+   * 되고, JS가 죽은 화면도 같은 모양이 됩니다. 0분에는 실제로 아무 일도 없었으므로
+   * 아무것도 표시하지 않는 쪽이 사실에 맞습니다.
+   */
+  const engaged = playing || playhead > 0;
+
   return (
     <>
       <WinProbChart
@@ -241,6 +345,20 @@ export function ReplayBoard({
         goals={goals}
         opponentName={opponentName}
         scenario={scenario}
+        playheadMinute={engaged ? playhead : null}
+      />
+
+      <PlaybackBar
+        minute={playhead}
+        playing={playing}
+        reduced={reduced}
+        goals={goals}
+        timeline={timeline}
+        canIntervene={playhead <= LAST_INTERVENTION_MINUTE}
+        interveningHere={minute === playhead}
+        onSeek={seek}
+        onTogglePlay={togglePlay}
+        onIntervene={() => interveneAt(playhead)}
       />
 
       <h2 className="mt-8 text-[15px] font-semibold">경기 기록</h2>
@@ -253,6 +371,9 @@ export function ReplayBoard({
               key={`${entry.minute}-${entry.kind}-${entry.actors.join('-')}`}
               className="timeline__row"
               data-open={open ? '' : undefined}
+              /* 재생 헤드가 지나온 항목 — 목록이 진행 표시를 겸한다 (F10-R7).
+                 `engaged`가 아니면 붙지 않으므로 초기·무JS 화면은 지금과 같다 */
+              data-past={engaged && entry.minute <= playhead ? '' : undefined}
             >
               <span className="timeline__minute">{entry.minute}&apos;</span>
               <span className="timeline__kind" data-kind={entry.kind}>
@@ -264,7 +385,7 @@ export function ReplayBoard({
                   type="button"
                   className="timeline__intervene"
                   aria-expanded={open}
-                  onClick={() => selectMinute(entry.minute)}
+                  onClick={() => interveneAt(entry.minute)}
                 >
                   {open ? '개입 닫기' : '이 시점에 개입'}
                 </button>
@@ -274,7 +395,9 @@ export function ReplayBoard({
         })}
       </ol>
       <p className="mt-3 text-[12px] text-text-4">
-        확정된 기록만 표시합니다 — 출처가 상충하는 항목은 화면에 올리지 않습니다.
+        확정된 기록만 표시합니다 — 출처가 상충하는 항목은 화면에 올리지 않습니다. 개입은
+        이 목록의 분에 한정되지 않습니다 — 위 재생 막대로 <b>아무 분에나</b> 멈춰 고를 수
+        있습니다.
       </p>
 
       {minute !== null ? (
@@ -306,7 +429,7 @@ export function ReplayBoard({
               <p className="compare__score">{scoreline}</p>
               <p className="compare__meta">
                 최종 {OUTCOME_LABEL[actualOutcome]} · {minute}&apos; 시점 스코어{' '}
-                {scoreAt(minute).kor}-{scoreAt(minute).opp}
+                {scoreAt(goals, minute).kor}-{scoreAt(goals, minute).opp}
               </p>
               {actualCounts ? (
                 <p className="compare__probs">

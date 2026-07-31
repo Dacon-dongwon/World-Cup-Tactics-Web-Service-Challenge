@@ -958,6 +958,118 @@
     outline-offset: -2px;
   }
 
+  /*
+    F22 — 재생 헤드가 지나온 항목
+
+    **투명도를 낮추지 않습니다.** 아직 오지 않은 항목을 흐리게 하면 그 글자의 대비가
+    떨어져 WCAG 1.4.3에 걸리고, 이미 끝난 경기의 기록을 "덜 확실한 사실"로 보이게 합니다.
+    지나온 쪽에 왼쪽 막대를 **더하는** 방향이라 어느 글자도 흐려지지 않습니다.
+    개입 표시(`data-open`)는 accent 윤곽선이라 채널이 겹치지 않습니다.
+  */
+  .timeline__row[data-past] {
+    box-shadow: inset 3px 0 0 var(--color-text-3);
+  }
+
+  /* ---------------------------------------------------------------------------
+   * S2b 경기 재생 (F22)
+   * ------------------------------------------------------------------------- */
+  .playback {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+  }
+
+  .playback__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .playback__clock {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .playback__minute {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .playback__score {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-2);
+  }
+
+  /*
+    네이티브 range를 그대로 씁니다 (F22 §4) — APG Slider의 키보드 계약과 터치 보조기술
+    대응을 브라우저에서 받습니다. 손대는 것은 **누를 수 있는 높이**와 강조색뿐입니다.
+    `accent-color`는 트랙·손잡이를 한 번에 칠하므로 의사요소별 규칙을 만들지 않습니다.
+  */
+  .playback__scrub {
+    width: 100%;
+    /* 터치 타겟 하한 (P5) — 손잡이는 작아도 잡을 수 있는 띠는 44px이어야 한다 */
+    min-height: 44px;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
+
+  .playback__scrub:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .playback__probs {
+    font-size: 13px;
+    color: var(--color-text-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .playback__basis {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-3);
+  }
+
+  .playback__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .playback__reduced {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--color-text-2);
+  }
+
+  /*
+    고지문이지만 `--text-4`가 아니라 `--text-3`입니다.
+
+    `--text-4`는 **bg(#10161F) 위**를 전제로 잡힌 계단인데 이 상자는 surface(#1a2028)라
+    한 단 밝은 배경 위에 놓입니다. 실측: 같은 자리에서 `--text-4` 2.65:1 → `--text-3`
+    3.74:1. surface 위 고지문이 `--text-3`를 쓰는 것은 `.intervene__note`·`.share__note`가
+    이미 세운 선례이고, 여기만 어긋날 이유가 없습니다.
+
+    (다크의 `--text-3`가 본문 4.5:1에 못 미치는 것은 동결 팔레트에서 비롯된 **기존 적재
+    항목**입니다 — DESIGN.md §6 divergence. 이 규칙이 만든 문제가 아니고, 여기서 색을
+    새로 만들면 팔레트가 두 개가 됩니다.)
+  */
+  .playback__note {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--color-text-3);
+  }
+
   /* ---------------------------------------------------------------------------
    * S2b 감독 개입 (F11)
    * ------------------------------------------------------------------------- */
@@ -1239,6 +1351,19 @@
     stroke-width: 1.5;
   }
 
+  /*
+    F22 재생 헤드 — 지금 보고 있는 분
+
+    개입선(`--accent`)과 **다른 채널로** 구분합니다. 색만 다르면 둘이 겹칠 때(개입한 분에
+    헤드가 서 있을 때) 어느 쪽이 위인지 알 수 없으므로, 헤드는 더 굵고(2.5) 본문색을 씁니다.
+    전환은 걸지 않습니다 — 실측 페인이 프레임을 만들지 않아 진행을 관측할 수 없고,
+    검증하지 못하는 것을 만들지 않습니다(F21과 같은 판단).
+  */
+  .winprob__playhead {
+    stroke: var(--color-text);
+    stroke-width: 2.5;
+  }
+
   .winprob__key {
     display: inline-flex;
     align-items: center;
@@ -1494,11 +1619,15 @@
    * F21에서 모달이 셋이 되고 공유가 주 경로가 되면서 그 전제가 바뀌어 **여는 전환만**
    * 넣었습니다 (아래 `@starting-style` 블록 주석 참조). 접점 걱정은 전역 규약이 흡수합니다.
    * ------------------------------------------------------------------------- */
-  /* 전술 로그(F19)의 인라인 버튼과 공유 진입 버튼(F21)도 같은 규격을 씁니다 —
-     값을 복제하면 세 곳이 갈라집니다 */
+  /* 전술 로그(F19)의 인라인 버튼·공유 진입 버튼(F21)·재생 컨트롤(F22)도 같은 규격을
+     씁니다 — 값을 복제하면 다섯 곳이 갈라집니다.
+     ⚠️ `.share__open`은 **맨 뒤에** 두세요. 새 셀렉터는 그 앞에 넣습니다
+     (`tests/declutter.test.ts`가 이 순서로 병기를 검사합니다). */
   .usage-guide__button,
   .tactics-log__action,
   .tactics-log__danger,
+  .playback__toggle,
+  .playback__intervene,
   .share__open {
     position: relative;
     display: inline-flex;
@@ -1524,6 +1653,22 @@
     font-weight: 600;
     color: var(--color-text);
     cursor: pointer;
+  }
+
+  /* 재생·개입도 각 줄의 주 동작이라 같은 처리를 받습니다. 위 규칙군보다 뒤에 있어야
+     덮어씁니다 — `.share__open`과 같은 이유이고 같은 자리입니다 */
+  .playback__toggle,
+  .playback__intervene {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  /* 글자가 "재생"·"일시정지"·"처음부터"로 바뀌므로 폭 하한을 둡니다 — 없으면 재생을 누를
+     때마다 옆의 시각 표시가 좌우로 밀립니다 (F21이 액션 줄 높이에 쓴 것과 같은 판단) */
+  .playback__toggle {
+    min-width: 84px;
   }
 
   .usage-guide__button:hover,

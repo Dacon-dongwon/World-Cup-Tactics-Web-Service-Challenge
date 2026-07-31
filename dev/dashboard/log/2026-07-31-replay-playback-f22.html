@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 6 — F22 경기 재생·개입 (스크러버·득점 자동 정지) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 6 — F22: <b>진행</b>이라는 축을 리플레이에 넣기</h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/replay-playback</code> (기준 <code>3ef0381</code>)
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🚀 블록 시작 전 — F21 프로덕션 반영</h2>
+    <p class="sub" style="margin:0">
+      PR #7이 머지되어 <code>3ef0381</code>에서 <b>작업 착수 전에 먼저 배포</b>했습니다.
+      GitHub 연동이 죽어 있어 머지만으로는 배포되지 않습니다 — <code>vercel --prod</code> 직접 실행(READY, <code>-sepia</code> 별칭).
+      익명 실측 <b>문자열</b> 판정: <code>share__dialog</code> · <code>내 전술 공유</code>(2회) ·
+      <code>aria-haspopup="dialog"</code>(3회) · <code>예측 반영 범위와 교체 규칙</code> ·
+      <code>share__open</code> 전부 <span class="ok">존재</span>.
+      회귀 <code>상대 경기 선택</code>(F20) · <code>tactics-log__dialog</code>(F19) ·
+      <code>usage-guide__dialog</code>(F18)도 <span class="ok">유지</span>.
+    </p>
+  </section>
+
+  <section>
+    <h2>🔍 실측이 문제를 다시 정의했다 — "게임처럼"이 없던 이유</h2>
+    <p class="sub" style="margin:0 0 10px">
+      요구는 <b>"실시간으로 게임하듯이 기록을 나만의 방식으로 전환"</b>이었습니다.
+      착수 전 <code>matches.json</code>을 직접 세어 보니 진짜 문제가 드러났습니다 —
+      <b>개입할 수 있는 시점이 몇 개 없었습니다.</b>
+    </p>
+    <table>
+      <tr><th>경기</th><th>이벤트 분</th><th>개입 가능 시점</th></tr>
+      <tr><td>체코전 2-1</td><td>59' 실점 · 67' 득점 · 80' 득점</td><td>3개</td></tr>
+      <tr><td><b>멕시코전 0-1</b></td><td>50' 실점</td><td class="bad">1개</td></tr>
+      <tr><td>남아공전 0-1</td><td>63' 실점 · 65' 교체</td><td>2개</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      멕시코전은 <b>"50분에 개입" 외에 선택지가 없어</b> 개입이 사실상 1회용이었습니다.
+      더 결정적인 것은 <b>F11 §3이 처음부터 "타임라인 노드(또는 <u>임의 분</u>) 선택"</b>이라고
+      적어 뒀다는 사실입니다 — <b>구현이 자기 명세를 못 지키고 있었습니다.</b>
+    </p>
+  </section>
+
+  <section>
+    <h2>✅ 그런데 새 데이터가 전혀 필요 없었다</h2>
+    <ul>
+      <li><span class="tag t-done">확인</span><div><code>winProbTimeline</code>이 이미 <b>0~90분 91점</b> 사전 계산 (세 경기 전부)</div></li>
+      <li><span class="tag t-done">확인</span><div><code>buildScenarioTimeline(goals, p, fromMinute)</code>이 <b>임의 분</b>을 받는다 — <code>Math.round</code>·클램프만 하고 이벤트 분을 요구하지 않는다</div></li>
+    </ul>
+    <p class="sub" style="margin:10px 0 0">
+      즉 스크러버가 하는 일은 <b>이미 계산해 둔 곡선의 접근 경로를 넓히는 것</b>이지
+      없는 데이터를 그리는 것이 아닙니다. <b>개입 지점 1~3개 → 90개.</b>
+    </p>
+  </section>
+
+  <section>
+    <h2>🚫 먼저 가른 것 — 불가능 3종을 화면에도 적었다</h2>
+    <table>
+      <tr><th></th><th>항목</th><th>판정 근거</th></tr>
+      <tr><td class="bad">❌</td><td>분 단위 <b>실제 라인업</b> 재현</td><td><code>sub</code>에 IN/OUT 방향 필드 없음 — F11이 이미 같은 이유로 선수 개별 배치를 제외</td></tr>
+      <tr><td class="bad">❌</td><td>개입 <b>이후 실제 이벤트</b>를 바꾼 시뮬레이션</td><td>P20 Q3·P21이 두 번 기각한 유형. <code>buildScenarioTimeline</code>이 코드 계약으로 이미 못박음</td></tr>
+      <tr><td class="bad">❌</td><td>경기 <b>장면·선수 움직임</b> 재생</td><td>분 단위 이벤트 데이터셋은 P10이 <b>채택 금지</b> 확정</td></tr>
+      <tr><td class="ok">✅</td><td><b>사전 계산된 확률 곡선 위</b>를 헤드가 지나가고 아무 분에서 개입</td><td>위 §확인 2건</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      조용히 빼지 않았습니다 — 재생 컨트롤 옆 고지가 상시 말합니다(F22-R7):
+      <i>"재생되는 것은 미리 계산해 둔 분 단위 확률입니다. 경기 장면이나 선수 위치를 재현하지 않습니다."</i>
+    </p>
+  </section>
+
+  <section>
+    <h2>🧠 설계의 중심 — 재생 헤드와 개입 시점은 <b>다른 상태다</b></h2>
+    <p class="sub" style="margin:0 0 10px">
+      둘을 한 상태로 합치면 <b>개입한 뒤 재생을 재개하는 순간 개입이 풀립니다.</b>
+      나눠 두면 헤드가 <b>시나리오 파선 위를 지나가고</b>, 그것이 "그때 다르게 했다면 남은 시간이
+      이렇게 흘렀다"를 <b>시간으로</b> 보여 주는 방법입니다.
+    </p>
+    <ul>
+      <li><span class="tag t-done">R2</span><div>개입을 열면 재생이 멈춘다 — 헤드는 그 자리에</div></li>
+      <li><span class="tag t-done">R3</span><div><b>득점 분·90분에서 자동 정지</b> — P20 Q2 "이벤트는 곡선을 만드는 구조". <b>플래그 없이 성립</b>: <code>nextPlayhead</code>가 항상 <i>다음</i> 분을 묻는 규약이라 멈춘 자리에서 다시 재생하면 그 분을 다시 붙잡지 않는다</div></li>
+      <li><span class="tag t-done">R4</span><div>개입이 열린 채 재개하면 파선·개입선을 <b>유지한 채 헤드만</b> 움직인다</div></li>
+      <li><span class="tag t-done">R5</span><div><code>prefers-reduced-motion</code>이면 <b>자동 재생 경로만</b> 제거하고 스크러버·개입은 그대로 — <code>HopsPlayer</code> 선례(기능 박탈이 아니라 대안 제공). 화면이 그 사실을 문장으로 알린다</div></li>
+      <li><span class="tag t-done">R6</span><div>89' 초과에서는 개입 버튼을 없애되 <b>그 자리에 사유를 적는다</b></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>♿ 접근성 — 두 표준을 다르게 처리했다</h2>
+    <ul>
+      <li><span class="tag t-done">2.2.2</span><div><b>발동 요건 자체를 만들지 않았다.</b> SC 2.2.2는 "(1) starts automatically, (2) &gt;5초, (3) 병렬 표시" <b>세 조건 동시</b>일 때만 발동하고, Understanding 원문이 "starts automatically"를 <i>"without direct user activation (<b>such as activating a button</b>)"</i>로 정의한다 → 우리 재생은 버튼으로만 시작해 <b>대상이 아니다</b>. 일시정지는 그래도 달았다(비용 0)</div></li>
+      <li><span class="tag t-done">APG</span><div><b>P20 Q4(c)가 "S2b 세션에서 결정"으로 유보한 항목을 여기서 확정.</b> 커스텀 슬라이더는 필수 키 6종(←→↑↓·Home·End)을 직접 구현해야 하고 APG 자신이 <b>터치 보조기술 한계를 경고</b>한다 → <b>네이티브 <code>&lt;input type="range"&gt;</code></b>. F04 <code>SliderSheet</code>가 이미 쓰는 패턴이라 새 표면도 아니다. <code>aria-valuetext</code>는 "43분, 0-1"</div></li>
+      <li><span class="tag t-done">낭독</span><div>재생 중에는 낭독하지 않는다(<code>aria-live</code> 없음) — 120ms마다 읽으면 이 영역을 벗어날 수 없다(<code>HopsPlayer</code>와 같은 판단)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📊 F12 차트의 "JS 0 B"는 <b>깨지 않았다</b></h2>
+    <p class="sub" style="margin:0 0 10px">
+      그 성질의 실체는 <b>계열 전환이 라디오 + CSS <code>:has()</code>로 동작하는 것</b>입니다.
+      헤드는 계열과 무관한 별개 상태라, 라디오도 계열 SVG도 건드리지 않고
+      <code>aria-hidden</code> 눈금 SVG에 <b>세로선 하나</b>를 더했습니다.
+      헤드를 드는 것은 이미 Client인 <code>ReplayBoard</code>라 새 하이드레이션 경계도 없습니다 —
+      JS가 죽으면 헤드만 사라지고 차트는 남습니다.
+    </p>
+    <ul>
+      <li><span class="tag t-done">안 함</span><div><b>원(<code>&lt;circle&gt;</code>)을 찍지 않았다</b> — <code>preserveAspectRatio="none"</code>이라 원이 타원으로 늘어난다. 값은 HTML 글자가 낸다(축 글자를 SVG 밖에 둔 것과 같은 전략)</div></li>
+      <li><span class="tag t-done">안 함</span><div><b>헤드선에 CSS 전환을 걸지 않았다</b> — 실측 페인이 프레임을 만들지 않아 전환 진행을 <b>관측할 수 없다</b>(블록 5에서 확인). 검증하지 못하는 효과를 만들지 않는다</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔬 브라우저 실측 — "값이 같다"를 통과로 읽지 않았다</h2>
+    <table>
+      <tr><th>검사</th><th>결과</th></tr>
+      <tr><td><b>합격 판정</b> — <code>/replay/mex</code>에서 <b>37분</b>(이벤트 없는 분)으로 스크럽 후 개입</td><td class="ok">파선 시작 <code>M370.0,…</code> = x(37) · <b>기존 코드로는 불가능한 조작</b></td></tr>
+      <tr><td>확률이 실제로 갈리는가 (슬라이더 4개 max→1.8초→min→1.8초)</td><td class="ok">승 <b>9→6</b> · 무 <b>41→46</b> · 패 50→48 — <b>동결 없음</b></td></tr>
+      <tr><td>체코전 재생 반복</td><td class="ok"><b>59'(0-1) → 67'(1-1) → 80'(2-1) → 90'</b> 정확히 4회 정지 · 역전 서사가 재생만으로 읽힘</td></tr>
+      <tr><td>재생 속도</td><td class="ok">37'→50' 이 <b>2.0초</b> (설계값 120ms/분과 일치 · throttle 없음)</td></tr>
+      <tr><td>개입 후 재개 (R4)</td><td class="ok">개입선 <code>x1=370</code> 고정 · 헤드선 <code>x1=500</code> 이동 · 파선 유지 · 패널 열린 채</td></tr>
+      <tr><td>90분 상한 (R6)</td><td class="ok">개입 버튼 없음 + 사유 문구 · 버튼 "처음부터" · 실제 확률 <b>패 100</b>(곡선이 실제 결과로 수렴)</td></tr>
+      <tr><td>회귀 — 이벤트 목록 개입 버튼</td><td class="ok">헤드(<code>x1=500</code>)·스크러버(<code>50</code>)를 함께 이동</td></tr>
+      <tr><td>회귀 — ShareSheet 모달 (F21)</td><td class="ok"><code>open=true</code> · <code>aria-modal="true"</code></td></tr>
+      <tr><td>대비 — 헤드선</td><td class="ok">다크 <b>18.16:1</b> · 라이트 <b>14.89:1</b> (1.4.11 기준 3:1)</td></tr>
+      <tr><td>대비 — 고지문</td><td class="warn">최초 <code>--text-4</code>로 <b>2.65:1</b> → <code>--text-3</code>로 교정해 <b>4.71 / 6.14:1</b></td></tr>
+      <tr><td>모바일 375×812</td><td class="ok">가로 오버플로 0 · 터치 타겟 전부 44px · 재생 막대 top=588(첫 화면 안)</td></tr>
+      <tr><td>버튼 폭 흔들림</td><td class="ok">"재생"↔"일시정지"에서 <b>84px 고정</b> · 옆 시각 표시 291→292px</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      ⚠️ <b>실측이 코드를 한 번 고쳤습니다.</b> 고지문에 다른 고지문과 같은 <code>--text-4</code>를 썼는데
+      재 보니 <b>2.65:1</b>이었습니다 — <code>--text-4</code>는 <b>bg 위 계단</b>인데 이 상자는 한 단 밝은
+      <b>surface</b> 위에 놓입니다. surface 위 고지문이 <code>--text-3</code>를 쓰는 것은
+      <code>.intervene__note</code>·<code>.share__note</code>가 이미 세운 선례라, 여기만 어긋날 이유가 없었습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>📚 문서 · 📭 리서치</h2>
+    <ul>
+      <li><span class="tag t-done">신설</span><div><b>F22 경기 재생·개입</b> — EARS 9건(IF-THEN 5) · 불가능 3종 판정표 · 수용 기준에 실측값 병기</div></li>
+      <li><span class="tag t-done">개정</span><div><b>F11-R7</b>(개입 시점 임의 분 확장 + 신설 경위) · <b>F12-R7</b>(헤드선 · JS 0 B 유지 근거) · <b>F10-R7</b>(목록이 진행 표시 겸함 · "흐리게"가 아니라 "더하기")</div></li>
+      <li><span class="tag t-done">개정</span><div><b>화면흐름 U2</b> — "선택 → 개입 → 비교"(6단계) → <b>"선택 → 재생 → 개입 → 재개 → 비교"(9단계)</b></div></li>
+      <li><span class="tag t-done">갱신</span><div>기능명세 인덱스(F01~F22 · "P1 — 경기 재생" 그룹 신설) · vNEXT 변경노트 <b>7행</b></div></li>
+      <li><span class="tag t-done">📭</span><div><b>D-2i 판정 — 신규 적재 0건.</b> T1(자동 진행의 접근성 계약)이 <b>한 번 걸렸으나</b> W3C 원문 1건으로 즉시 해소 · <b>P20 Q4(c)의 유보 항목이 이 블록에서 소진</b>(스크러버 최종 형태 확정)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증 — 전량 통과</h2>
+    <ul>
+      <li><span class="tag t-done">DONE</span><div><code>npm test</code> — 288 → <b>320건</b> (신설 <code>tests/replay-play.test.ts</code> 32건)</div></li>
+      <li><span class="tag t-done">DONE</span><div><code>typecheck</code> 0 · <code>lint</code> 0 · <b>G1~G3 게이트</b> 전부 통과 · <code>build</code> 성공 (<code>/replay/[matchId]</code> 5.85 kB / 154 kB)</div></li>
+      <li><span class="tag t-done">DONE</span><div>회귀 검사 <b>고정</b>: <code>generation</code> ref가 <code>appliedGeneration</code>에서 시작하는지(블록 4의 확률 동결 버그) · <code>.share__open</code>이 버튼 병기군 <b>맨 뒤</b>에 남는지(<code>declutter.test.ts</code>가 그 순서를 요구)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⏭️ 다음 — 블록 7 (B8)</h2>
+    <ul>
+      <li><span class="tag t-todo">TODO</span><div>실기기 QA(iOS/Android 공유 시트 · 카카오 미리보기 · 스크랩 캐시 1시간)</div></li>
+      <li><span class="tag t-todo">TODO</span><div>시연 영상 · 문서 v1.1 일괄 버전업</div></li>
+      <li><span class="tag t-blocked">BLOCKED</span><div><b>저장소 익명 404</b> — 요강 「GitHub 저장소 링크」 미충족. <b>소유자만 해소 가능</b></div></li>
+      <li><span class="tag t-blocked">DEADLINE</span><div><b>2026-08-03 10:00 KST</b> 이후 커밋·머지는 실격. 머지 후 <code>vercel --prod</code> 재배포까지 그 전에</div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 블록 6 종료 · R3(1작업–1정지)에 따라 여기서 정지</footer>
+</div>
+</body>
+</html>
