@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 1 — F17 선수 교체 · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 1 — F17 선수 교체: 벤치 15명을 열고, 교체가 <b>실제로 확률을 움직이게</b></h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/substitution</code> · 커밋 <code>ace72bc</code> (기준 <code>2c74f8d</code>)
+  </div>
+  <div class="bar"><i style="width:92%"></i></div>
+
+  <section>
+    <h2>🎯 무엇이 문제였나</h2>
+    <p class="sub" style="margin:0 0 10px">
+      <code>assignSquad()</code>가 선발 11명을 자동 배정하고 사용자는 고를 수 없어,
+      <b>스쿼드 26명 중 15명이 화면에 존재하지 않았습니다.</b> 그런데 교체를 넣으려 하자
+      더 큰 문제가 드러났습니다 — 예측에 닿는 유일한 선수 정보인 §4.4 포지션 적합도 페널티는
+      <b>순수 벌점</b>이라 방향과 무관하게 승률을 깎습니다.
+    </p>
+    <table>
+      <tr><th>착수 전 실측 (4-3-3 · 체코전 · 슬라이더 중앙값)</th><th>Δ승률</th></tr>
+      <tr><td>동일 포지션 교체</td><td class="bad">0.00%p</td></tr>
+      <tr><td>공격 강화 (DF슬롯←FW)</td><td class="bad">−2.77%p</td></tr>
+      <tr><td>수비 강화 (FW슬롯←DF)</td><td class="bad">−4.34%p</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      전자는 요강 <b>「동적 인터랙션 미작동 → 평가 제외」</b>에 직결되고, 후자는 공격을 강화해도
+      공격 기대가 오르지 않아 <b>화면이 사실과 다른 말을 하게</b> 만듭니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🔎 P22 — 자체 리서치로 회수 (T1+T2)</h2>
+    <table>
+      <tr><th>출처</th><th>확인 사실</th><th>결과</th></tr>
+      <tr><td>Zhou et al. (PMC10101499)</td><td>FIFA 능력치를 역할별로 <b>합산</b>해 예측 ("평균은 수적 이점을 무시") · F1 0.47 / 정확도 0.57</td><td class="ok">구조 차용</td></tr>
+      <tr><td>Arntzen &amp; Hvattum (IJF 40(1))</td><td>선수 평점은 <b>adjusted plus-minus</b> — 결과 데이터에서 추정</td><td>이식 불가 → 계수는 §4.5 규약 준용</td></tr>
+      <tr><td>UEFA EURO 2024 (PMC12287015)</td><td>교체 <b>72%가 전술 변경</b> · 효과 중립 46% · 긍정 21% · 부정 20%</td><td class="ok">공격/수비 2축 근거</td></tr>
+      <tr><td>NN/g · WCAG 2.5.7 · 업계 관행</td><td>모드는 "입력 수단 부족"일 때만 정당 · 2.5.7 표준 대안이 "선택 후 대상 지정"</td><td class="ok">모드 토글 기각</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>✅ 완료</h2>
+    <ul>
+      <li><span class="tag t-done">완료</span><div><b>조정 계층 5.5단계 신설</b><div class="sub">역할별 능력 합의 <b>기본 배정 대비 차이</b>를 λ에 반영 → 기본 상태 z=0이라 <b>FT-R3 항등 유지</b>. 입력이 optional이라 회귀 픽스처 972건·파이썬 1e-9 대조가 이 분기를 지나지 않음</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>계수 캘리브레이션</b><div class="sub">1장 교체 <b>+0.48~1.21%p</b> · 동일 포지션 극단 <b>−5.11~+2.55%p</b> (3경기). 슬라이더 1종의 밴드와 같은 크기 → 양날 설계(ADR-008) 유지, ±30% 상한 안</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>F13 v2(40바이트) + v1 하위호환</b><div class="sub">선발 11명 × 1바이트 추가. <b>이미 발행된 v1 링크가 죽지 않음</b> — 버전→길이 표로 분기. 코드는 배열 인덱스가 아니라 <b>id 정렬 순서</b>(데이터 정렬 변화에 링크가 깨지지 않게)</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>벤치 패널 — 상시 노출 · 드래그 없음</b><div class="sub">피치 토큰을 건드리지 않아 F02·F03 경로가 그대로 살아 있음. 드래그를 만들지 않으므로 WCAG 2.5.7 <b>대안 의무가 발생하지 않음</b></div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>카드·OG "선발 변경 N명" 배지</b><div class="sub">0명이면 배지 없음 — 기존 카드와 같은 모양 유지. 폰트 서브셋 182→<b>184자</b> 갱신(<code>발</code>·<code>변</code>이 기존 문구에 없던 글자)</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>한계 고지</b><div class="sub"><code>stamina</code>·<code>speed</code>는 문헌 근거가 없어 채널로 만들지 않고, <b>화면이 그 사실을 상설 고지</b> (F11의 정직 고지 방식)</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>문서</b><div class="sub">F17 명세 신설(IF-THEN 4건) · 기능명세 인덱스 · 화면흐름 · vNEXT 변경노트 9건 · RESEARCH-LOG P22</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td class="ok">216건 통과 (신규 19건 · 회귀 972건 포함)</td></tr>
+      <tr><td><code>typecheck</code> / <code>lint</code></td><td class="ok">오류 0 / 경고 0</td></tr>
+      <tr><td><code>gate</code> G1~G3</td><td class="ok">전부 통과 (가공명 29건 · 참조 무결성 · 라이선스)</td></tr>
+      <tr><td><code>build</code></td><td class="ok">성공 · <code>/</code> 156 kB First Load</td></tr>
+      <tr><td>브라우저 실측 (교체 동작)</td><td class="ok">동일 포지션 교체로 <b>승률 49% → 50%</b> · 토큰 갱신 · aria-live 안내 정상</td></tr>
+      <tr><td>v1 하위호환</td><td class="ok"><code>/t/v1.…</code> 200 · OG 39,766B (폴백 27,022B와 상이 = 실제 카드)</td></tr>
+      <tr><td>OG 실물 PNG 육안</td><td class="ok">"선발 변경 1명" 배지 정상 · <b>두부(□) 0</b> · 잘림 0 · 11토큰 전부</td></tr>
+      <tr><td>반응형·테마</td><td class="ok">375px 가로 오버플로 0 · 터치 타깃 44px · 라이트/다크 토큰 전환</td></tr>
+      <tr><td>서버리스 번들 추적(F14 유형)</td><td class="ok"><code>route.js.nft.json</code>에 OG폰트 2 · 폴백 1 · 국기 4 전부 포함</td></tr>
+      <tr><td>프리뷰 배포 익명 실측</td><td class="warn">불가 — Vercel 인증 보호로 전 경로가 485KB <code>text/html</code>(로그인 페이지) 반환</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      ⚠️ 프리뷰 실측이 막힌 것은 <b>상태 코드만 보면 200이라 통과로 오판되는</b> 바로 그 유형입니다
+      (07-31 변경노트의 "OG는 200으로 통과시키지 않는다"). Content-Type과 바이트를 함께 봐서 잡았습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>⏭ 다음 할 일</h2>
+    <ul>
+      <li><span class="tag t-todo">대기</span><div><b>PR #3 머지</b> — <a href="https://github.com/Dacon-dongwon/World-Cup-Tactics-Web-Service-Challenge/pull/3">직링크</a> · 소유자가 웹에서 Squash and Merge<div class="sub">계정 제재로 Pull requests 탭이 비어 보입니다(GraphQL 0 / REST 정상) — 반드시 직링크로 접근</div></div></li>
+      <li><span class="tag t-todo">대기</span><div><b>머지 후 <code>vercel --prod</code></b><div class="sub">GitHub 연동이 죽어 자동 배포가 없습니다. <b>PR 머지 전이라 이번 블록에서는 프로덕션에 올리지 않았습니다</b> — 프리뷰만 배포</div></div></li>
+      <li><span class="tag t-todo">대기</span><div><b>블록 2 — F18 사용법 튜토리얼</b><div class="sub">F08-R1(첫 페인트에 확률) 유지가 제약. 첫 진입은 힌트, 모달은 버튼으로 여는 안 우선 검토</div></div></li>
+      <li><span class="tag t-blocked">차단</span><div><b>저장소 익명 404</b><div class="sub">요강 「(필수) GitHub 저장소 링크」 미충족. 에이전트가 풀 수 없음 — 소유자만 해소 가능</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📮 리서치 원장</h2>
+    <p class="sub" style="margin:0">
+      <b>P22 적재·당일 회수 완료.</b> 남은 미확인 1건 — <code>stamina</code>·<code>speed</code>를 확률에
+      반영할 근거는 끝내 찾지 못해 <b>미채택으로 기록</b>했습니다. 새 근거가 생기면 채널을 늘립니다.
+      원장 대기 <b>0건</b>.
+    </p>
+  </section>
+
+  <footer>RE:FORMATION · 2026 월드컵 전술 웹서비스 · 블록 1 종료</footer>
+</div>
+</body>
+</html>
