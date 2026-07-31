@@ -110,7 +110,11 @@
     "drawShiftClamp": [
       0.02,
       0.6
-    ]
+    ],
+    "deltaSquadAtt": 0.12,
+    "deltaSquadDef": 0.12,
+    "squadAttSpan": 40,
+    "squadDefSpan": 30
   },
   "contexts": {
     "cze": {

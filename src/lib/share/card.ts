@@ -23,9 +23,10 @@
  */
 
 import { defaults, getFormation, getMatch, playersFile } from '@/lib/data';
+import { changedSlotCount, resolveLineup } from '@/lib/share/lineup';
 import { SLIDER_LABEL, qualitativeLabel } from '@/lib/tactics/preview';
 import { SLIDER_CODES, type ShareState } from '@/lib/share/state';
-import type { MatchId, Position, PositionRole, SliderKey } from '@/types/data';
+import type { MatchId, Player, Position, PositionRole, SliderKey } from '@/types/data';
 
 export interface CardSliderRow {
   key: SliderKey;
@@ -52,6 +53,15 @@ export interface TacticsCardModel {
   /** "자유 전술" 또는 "63′ 개입" — 빈 문자열이 되지 않는다 (F16-R4) */
   modeBadge: string;
   sliders: CardSliderRow[];
+  /**
+   * 기본 배정 대비 바뀐 자리 수 (F17)
+   *
+   * 0이면 카드에 줄이 생기지 않습니다 — "선발 변경 0명"은 정보가 아니라 잡음이고,
+   * 교체를 하지 않은 카드가 기존 카드와 같은 모양이어야 비교 축이 흔들리지 않습니다.
+   */
+  substitutionCount: number;
+  /** 선발 11명 — 슬롯 순서. 화면 카드가 이름을 적을 때 쓴다 */
+  lineup: Player[];
 }
 
 /** 라운드 표기 — 우리 데이터는 조별리그 3경기뿐이라 여기서 끝난다 */
@@ -77,9 +87,13 @@ export function buildCardModel(state: ShareState): TacticsCardModel {
   const match = getMatch(matchId);
   const opponent = playersFile.teams.find((team) => team.id === match.opponentId);
   const formation = getFormation(state.formationId);
+  // F17 — 링크가 선발을 말하지 않으면(v1) 기본 배정. 화면·OG가 같은 함수를 쓴다
+  const lineup = resolveLineup(state.lineup, formation.slots);
 
   return {
     formationLabel: formation.label,
+    lineup,
+    substitutionCount: changedSlotCount(lineup, formation.slots),
     positions: state.positions,
     slotRoles: formation.slots.map((slot) => slot.role),
     opponentName: opponent?.nameKo ?? '상대',

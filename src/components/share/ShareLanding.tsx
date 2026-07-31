@@ -4,11 +4,11 @@ import { useEffect, useMemo } from 'react';
 
 import { TacticsCard } from '@/components/share/TacticsCard';
 import { buildCardModel } from '@/lib/share/card';
-import { defaults, getFormation, koreaSquad } from '@/lib/data';
+import { defaults, getFormation } from '@/lib/data';
 import { usePredictionEngine } from '@/hooks/usePredictionEngine';
 import { adjust } from '@/lib/tactics/adjust';
 import { adjustConstants, getMatchContext } from '@/lib/tactics/constants';
-import { assignSquad } from '@/lib/tactics/geometry';
+import { defaultLineup, resolveLineup, squadAbilities } from '@/lib/share/lineup';
 import type { ShareState } from '@/lib/share/state';
 import { usePredictionStore } from '@/store/predictionStore';
 
@@ -50,7 +50,9 @@ export function ShareLanding({ state, repaired }: ShareLandingProps) {
 
   useEffect(() => {
     const slots = getFormation(state.formationId).slots;
-    const squad = assignSquad(slots, koreaSquad);
+    // F17 — 링크가 지정한 선발로 재현한다. v1 링크는 기본 배정이 된다.
+    // 여기서 `assignSquad`를 다시 돌리면 보낸 사람과 받은 사람의 확률이 갈라진다
+    const squad = resolveLineup(state.lineup, slots);
     const context = getMatchContext(matchId);
     const result = adjust(
       {
@@ -61,6 +63,8 @@ export function ShareLanding({ state, repaired }: ShareLandingProps) {
         slotRoles: slots.map((slot) => slot.role),
         playerRoles: squad.map((player) => player.position),
         presetSlots: slots,
+        squadProfiles: squadAbilities(squad),
+        baselineSquadProfiles: squadAbilities(defaultLineup(slots)),
       },
       adjustConstants,
     );

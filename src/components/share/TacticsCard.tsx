@@ -54,6 +54,10 @@ export function TacticsCard({ model, probabilities }: TacticsCardProps) {
         </p>
         {/* F16-R4 — 이 자리는 비지 않는다. 자유 전술이면 "자유 전술"이 들어온다 */}
         <span className="share-card__badge">{model.modeBadge}</span>
+        {/* F17 — 교체가 없으면 배지도 없다. 기존 카드와 같은 모양이라야 비교 축이 흔들리지 않는다 */}
+        {model.substitutionCount > 0 ? (
+          <span className="share-card__badge">선발 변경 {model.substitutionCount}명</span>
+        ) : null}
       </header>
 
       {/* F16-R2 — 경기 식별자는 항상 있다. "같은 멕시코전, 다른 전술"의 비교 축 */}

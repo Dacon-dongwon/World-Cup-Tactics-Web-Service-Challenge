@@ -48,6 +48,14 @@ export interface AdjustConstants {
   positionChain: Record<PositionRole, number>;
   /** λ 절대 상한 — FT-R4 */
   lambdaCap: number;
+  /** 공격 축 스쿼드 능력 계수 δ_squad_att (피처_정의서 §4.6) `[설계 결정]` */
+  deltaSquadAtt: number;
+  /** 수비 축 스쿼드 능력 계수 δ_squad_def `[설계 결정]` */
+  deltaSquadDef: number;
+  /** MF·FW 슬롯 attack 합이 이만큼 움직이면 z_squad_att = ±1 */
+  squadAttSpan: number;
+  /** GK·DF 슬롯 defense 합이 이만큼 움직이면 z_squad_def = ±1 */
+  squadDefSpan: number;
 }
 
 export interface AdjustInput {
@@ -64,6 +72,22 @@ export interface AdjustInput {
   playerRoles: readonly PositionRole[];
   /** 프리셋 기준 배치 — 배치 파생 지표가 "기준 대비 얼마나 움직였나"를 재는 원점 */
   presetSlots: readonly PositionSlot[];
+  /**
+   * 그 자리에 실제로 선 선수의 공격·수비 능력치 (F17 — 피처_정의서 §4.6)
+   *
+   * **optional인 것이 의도입니다.** B3가 산출한 회귀 픽스처 972건은 이 입력 없이 만들어졌고,
+   * 파이썬 참조 구현과의 1e-9 대조도 그 케이스들로 이뤄집니다. 없으면 이 채널은 **곱셈 자체를
+   * 건너뛰므로**(exp(0)을 곱하지 않습니다) 기존 산출값이 비트 단위로 보존됩니다.
+   */
+  squadProfiles?: readonly SquadAbility[];
+  /** 기본 배정 11명의 같은 값 — "기준 대비 얼마나 강해졌나"의 원점 */
+  baselineSquadProfiles?: readonly SquadAbility[];
+}
+
+/** 조정 계층이 쓰는 선수 능력 2축. `Player.profile`의 부분집합이다 */
+export interface SquadAbility {
+  attack: number;
+  defense: number;
 }
 
 export interface AdjustOutput {
@@ -90,6 +114,33 @@ function std(values: readonly number[]): number {
 
 function clip(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
+}
+
+/**
+ * 스쿼드 능력 합산 — 역할별 **합**이지 평균이 아니다 (피처_정의서 §4.6)
+ *
+ * 평균을 쓰면 "공격수를 한 명 더 세운다"가 값에 안 잡힙니다. 수적 이점이 사라지기 때문입니다.
+ * 합산은 Zhou et al.(PMC10101499)이 FIFA 능력치를 팀 강도로 집계할 때 같은 이유로 택한
+ * 방식이고, 우리 `profile`도 성격이 같은 주관 능력치라 구조를 그대로 따릅니다.
+ *
+ * 공격 축은 **슬롯 역할이** MF·FW인 자리, 수비 축은 GK·DF인 자리를 셉니다 — 선수의 포지션이
+ * 아니라 **선 자리**가 기준입니다. 포지션이 어긋난 것에 대한 값은 §4.4 페널티가 따로 매기므로,
+ * 여기서까지 세면 같은 사실이 두 번 계상됩니다.
+ */
+function squadSums(
+  abilities: readonly SquadAbility[],
+  slotRoles: readonly PositionRole[],
+): { attack: number; defense: number } {
+  let attack = 0;
+  let defense = 0;
+  for (let i = 0; i < slotRoles.length; i += 1) {
+    const role = slotRoles[i];
+    const ability = abilities[i];
+    if (!role || !ability) continue;
+    if (role === 'MF' || role === 'FW') attack += ability.attack;
+    else defense += ability.defense;
+  }
+  return { attack, defense };
 }
 
 /**
@@ -163,11 +214,22 @@ export function sliderZ(sliders: Sliders): Record<keyof Sliders, number> {
  * 3. 이중 계상 방지 결합 `z = ½·z_slider + ½·z_pos` (압박·템포는 슬라이더 단독)
  * 4. 매핑표대로 λ 쌍에 이득 항(z)·리스크 항(z²)을 `exp()` 곱셈
  * 5. 포지션 적합도 페널티
+ * 5.5. 스쿼드 능력 채널 (F17 — 선발 11명의 역할별 능력 합, 기본 배정 대비)
  * 6. 총 조정 상한 ±capRatio 클램프
  * 7. Elo 등가 번역
  */
 export function adjust(input: AdjustInput, k: AdjustConstants): AdjustOutput {
-  const { eloDiff, lambda0, sliders, positions, slotRoles, playerRoles, presetSlots } = input;
+  const {
+    eloDiff,
+    lambda0,
+    sliders,
+    positions,
+    slotRoles,
+    playerRoles,
+    presetSlots,
+    squadProfiles,
+    baselineSquadProfiles,
+  } = input;
 
   // --- 1. 슬라이더 중심화 — 기본 상태(전부 50)에서 z=0이므로 조정 계층은 항등 -------
   const z = sliderZ(sliders);
@@ -212,6 +274,20 @@ export function adjust(input: AdjustInput, k: AdjustConstants): AdjustOutput {
   }
   ls *= Math.exp(-k.rhoPenalty * dAtt);
   lo *= Math.exp(k.rhoPenalty * dDef);
+
+  // --- 5.5. 스쿼드 능력 채널 (F17 · 피처_정의서 §4.6) --------------------------
+  // 입력이 없으면 **곱셈을 하지 않는다** — exp(0)을 곱해도 값은 같지만, 회귀 픽스처
+  // 972건이 이 분기 자체를 지나가지 않는 편이 1e-9 대조에 확실하다.
+  if (squadProfiles && baselineSquadProfiles) {
+    const now = squadSums(squadProfiles, slotRoles);
+    const base = squadSums(baselineSquadProfiles, slotRoles);
+    // 기본 배정 그대로면 두 합이 같아 z=0 → 조정 계층 항등 (FT-R3)
+    const zSquadAtt = (now.attack - base.attack) / k.squadAttSpan;
+    const zSquadDef = (now.defense - base.defense) / k.squadDefSpan;
+    // 공격 합이 오르면 자기 득점 기대가 오르고, 수비 합이 오르면 상대 득점 기대가 내린다
+    ls *= Math.exp(k.deltaSquadAtt * zSquadAtt);
+    lo *= Math.exp(-k.deltaSquadDef * zSquadDef);
+  }
 
   // --- 6. 총 조정 상한 — 이걸 빼먹으면 양날 설계가 무의미해진다 (ADR-008) --------
   const lowBound = 1 - k.capRatio;

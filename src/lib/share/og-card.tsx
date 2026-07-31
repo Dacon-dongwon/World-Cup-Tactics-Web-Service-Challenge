@@ -56,6 +56,17 @@ const ROLE_COLOR: Record<PositionRole, string> = {
  */
 const MAP = { width: 196, height: 294, token: 24 } as const;
 
+/** 헤더 배지 — 모드(F16-R4)와 선발 변경(F17)이 같은 규격을 쓴다 */
+const BADGE_STYLE = {
+  display: 'flex',
+  padding: '6px 18px',
+  borderRadius: 999,
+  border: `2px solid ${OG_COLORS.line}`,
+  backgroundColor: OG_COLORS.surface,
+  fontSize: 24,
+  color: OG_COLORS.text2,
+} as const;
+
 /** 토큰이 피치 상자 안에 완전히 들어오게 자른다 */
 function inside(value: number, extent: number): number {
   return Math.min(extent - MAP.token - 3, Math.max(3, value));
@@ -148,18 +159,13 @@ export function OgCard({ model, flagDataUri }: OgCardProps) {
         }}
       >
         <Wordmark size={30} />
-        <div
-          style={{
-            display: 'flex',
-            padding: '6px 18px',
-            borderRadius: 999,
-            border: `2px solid ${OG_COLORS.line}`,
-            backgroundColor: OG_COLORS.surface,
-            fontSize: 24,
-            color: OG_COLORS.text2,
-          }}
-        >
-          {model.modeBadge}
+        {/* satori는 자동 줄바꿈이 없다 — 배지가 둘이 될 수 있으므로 한 줄로 묶는다 */}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div style={BADGE_STYLE}>{model.modeBadge}</div>
+          {/* F17 — 교체하지 않은 카드에는 이 배지가 아예 없다. "변경 0명"은 정보가 아니다 */}
+          {model.substitutionCount > 0 ? (
+            <div style={BADGE_STYLE}>선발 변경 {model.substitutionCount}명</div>
+          ) : null}
         </div>
       </div>
 
