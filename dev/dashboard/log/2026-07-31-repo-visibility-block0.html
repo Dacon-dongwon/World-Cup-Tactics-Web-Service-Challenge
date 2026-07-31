@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 0 저장소 가시성·배포 실측 · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--blocked), var(--progress)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 0 — PR 경로 실측: 머지는 이미 끝났고, 막힌 것은 <b>가시성과 배포</b>였다</h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> (기준 <code>dc29b39</code>) ·
+    ✅ <b>배포 갱신 완료</b>(공유 4종 프로덕션 반영) · 🐛 <b>F14 프로덕션 전용 결함 1건 발견·수정</b> ·
+    ⛔ <b>저장소 익명 404는 미해소</b>(소유자 조치 필요)
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🔎 블록 0의 전제가 이미 바뀌어 있었다</h2>
+    <p class="sub">
+      지시는 "PR #1을 소유자가 GitHub에서 눌러 머지할 수 있는 상태로 만들라"였습니다. 그런데
+      <b>PR #1은 이미 머지돼 있었습니다</b> — 이 블록이 할 일은 머지 경로 확보가 아니라
+      <b>왜 PR이 화면에 보이지 않았는가</b>의 규명으로 바뀝니다.
+    </p>
+    <table>
+      <tr><th>항목</th><th>실측</th></tr>
+      <tr><td>PR #1 상태</td><td><code>state=closed</code> · <b><code>merged=true</code></b> · <code>merged_at</code> <b>2026-07-31T00:27:53Z</b>(KST 09:27)</td></tr>
+      <tr><td>머지 커밋</td><td><code>dc29b39</code> — <code>main</code>의 현재 HEAD와 동일</td></tr>
+      <tr><td><code>gh</code> 인증</td><td><code>dev-dongwon05253</code> — 정상</td></tr>
+      <tr><td>이 워크트리</td><td>브랜치는 지시서의 <code>feature/worldcup/s3-share</code>가 아니라 <code>claude/worldcup-new-features-pr-merge-4c256f</code>. 다만 <b>커밋은 <code>dc29b39</code>로 동일</b>해 내용 차이는 없음</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>🚨 익명 접근 — 저장소 하나가 아니라 <b>계정 전체</b>가 보이지 않는다</h2>
+    <p class="sub">
+      전 세션이 남긴 "API는 <code>private: false</code>인데 익명은 404"를 재현하고,
+      <b>범위를 좁히는 대신 넓혀</b> 원인을 특정했습니다. 저장소 설정 문제라면 저장소 하나만 404여야 합니다.
+    </p>
+    <table>
+      <tr><th>대상</th><th>익명 HTTP</th><th>판정</th></tr>
+      <tr><td><code>Dacon-dongwon/Dacon</code></td><td class="bad">404</td><td rowspan="6">조직의 <b>공개 저장소 6종 전부</b> 익명 404<br>(<code>gh api</code>로는 6종 모두 <code>private=false</code>)</td></tr>
+      <tr><td><code>Dacon-dongwon/alphafolio</code></td><td class="bad">404</td></tr>
+      <tr><td><code>Dacon-dongwon/qualitylens</code></td><td class="bad">404</td></tr>
+      <tr><td><code>Dacon-dongwon/baram-2026-wind-power-forecasting</code></td><td class="bad">404</td></tr>
+      <tr><td><code>Dacon-dongwon/Media-Statistics-…-Competition</code></td><td class="bad">404</td></tr>
+      <tr><td><b><code>Dacon-dongwon/World-Cup-Tactics-Web-Service-Challenge</code></b></td><td class="bad">404</td></tr>
+      <tr><td>PR #1 웹 페이지</td><td class="bad">404</td><td>소유자가 브라우저에서 못 본 이유가 이것</td></tr>
+      <tr><td><code>api.github.com</code> 같은 저장소</td><td class="bad">404</td><td>인증 시엔 <span class="ok">200</span> — <b>같은 URL이 인증 유무로 갈린다</b></td></tr>
+      <tr><td>조직 <code>Dacon-dongwon</code></td><td class="bad">404</td><td rowspan="3">계정·조직 <b>프로필까지</b> 익명 404</td></tr>
+      <tr><td>조직 <code>EST-Bootcamp-Dongwon</code>(같은 사용자의 다른 조직)</td><td class="bad">404</td></tr>
+      <tr><td>사용자 <code>dev-dongwon05253</code></td><td class="bad">404</td></tr>
+      <tr><td><b>대조군</b> <code>vercel/next.js</code></td><td class="ok">200</td><td>네트워크·클라이언트 정상</td></tr>
+      <tr><td><b>대조군</b> <code>Dacon-Organization/World-Cup-…</code></td><td class="ok">200</td><td>구 저장소는 <b>익명 공개</b> — 단 <code>c24951c</code>(07-27)에서 정지</td></tr>
+      <tr><td>익명 rate limit</td><td>60 중 <b>55 잔여</b></td><td>레이트리밋에 의한 404가 <b>아님</b></td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-blocked">규명</span><div><b>저장소 설정이 아니라 계정 단위 제재다</b><div class="sub">공개 저장소 6종 + 조직 프로필 2종 + 사용자 프로필이 <b>예외 없이</b> 익명 404입니다. GitHub에 "공개 저장소를 익명에게만 숨기는" 설정은 없습니다. 이전 <code>mygithub05253</code> 정지와 <b>같은 증상</b>이고, 새 계정 <code>dev-dongwon05253</code>도 같은 상태로 판단됩니다</div></div></li>
+      <li><span class="tag t-blocked">방법</span><div><b>측정은 PowerShell <code>Invoke-WebRequest</code>로 했다</b><div class="sub">Bash 샌드박스의 <code>curl</code>이 <b>모든 호스트에서</b> <code>000</code> + <code>(43) bad argument</code>로 실패합니다(<code>example.com</code> 포함). curl 결과만 봤다면 <code>Dacon-Organization</code>까지 404로 읽어 <b>정반대 결론</b>이 나올 뻔했습니다 — 대조군을 같은 배치에 넣어서 잡았습니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⛔ 같은 원인이 <b>CI와 배포</b>도 함께 끊고 있었다</h2>
+    <p class="sub">
+      가시성만의 문제가 아닙니다. 제재는 저장소에 붙은 <b>자동화 전부</b>를 함께 멈춰 놓았습니다.
+    </p>
+    <table>
+      <tr><th>계통</th><th>실측</th><th>의미</th></tr>
+      <tr><td>GitHub Actions</td><td><code>permissions</code> → <b><code>enabled: false</code></b> · 총 실행 <b>0건</b></td><td><code>ci.yml</code>이 <b>한 번도 돈 적 없다</b>. PR #1은 <b>어떤 체크도 없이</b> 머지됨. 폴백 <code>deploy.yml</code>(<code>workflow_dispatch</code>)도 실행 불가</td></tr>
+      <tr><td>Vercel GitHub 연동</td><td>프로젝트 <code>…-tt7g</code> 배포 이력 <b>단 1건</b> · 17시간 전 · <code>Username</code> <b><code>kik328288-8415</code></b></td><td>유일한 배포가 <b>사람이 CLI로 올린 것</b>. 09:27 머지는 <b>배포를 만들지 않았다</b> — 연동 웹훅이 죽어 있음</td></tr>
+      <tr><td>프로덕션 <code>/t/&lt;유효 v1 코드&gt;</code></td><td class="bad">404</td><td><b>F13~F16 공유 4종이 배포에 없다</b></td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-done">검증</span><div><b>404가 "미배포"인지 "잘못된 코드"인지 먼저 갈랐다</b><div class="sub">처음 던진 <code>/t/AAAA…</code>는 <code>v1.</code> 프리픽스가 없어 <b>배포 상태와 무관하게</b> 404가 정상입니다(<code>decodeShareState</code>가 <code>reason: 'format'</code>). 코덱을 읽고 <b>실제로 유효한</b> 29바이트 코드 <code>v1.ADIyMjIy…Af8</code>(4-3-3·좌표 전부 0.5·슬라이더 4×50·체코전·개입 없음)를 만들어 다시 던졌고 <b>그래도 404</b> — 라우트 자체가 배포에 없다는 뜻입니다</div></div></li>
+      <li><span class="tag t-progress">참고</span><div><b>구 도메인은 살아 있고 <code>/replay</code>는 여전히 404</b><div class="sub"><code>…-chall.vercel.app</code> <code>/</code> 200 · <code>/replay</code> <b>404</b>. <code>…-chall-sepia…</code>는 <code>/</code>·<code>/replay</code>·<code>/replay/cze</code> 200이지만 <b>공유 4종은 없음</b>. 즉 <b>어느 도메인도 현재 코드를 보여 주지 못하는 상태</b></div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧭 우회안 — 무엇이 되고 무엇이 안 되는가</h2>
+    <table>
+      <tr><th>경로</th><th>가능?</th><th>근거</th></tr>
+      <tr><td>구 저장소 <code>Dacon-Organization/…</code>에 푸시</td><td class="bad">불가</td><td><code>permissions</code> = <code>{admin:false, push:<b>false</b>, pull:true}</code> · <code>user/orgs</code>에 <code>Dacon-Organization</code> <b>없음</b>(소속: <code>EST-Bootcamp-Dongwon</code>, <code>Dacon-dongwon</code>). <b>에이전트가 쓸 수 있는 계정이 없다</b></td></tr>
+      <tr><td>배포만 되살리기 (Vercel CLI)</td><td class="ok">가능</td><td>CLI <b>50.38.2</b> 설치·인증됨(<code>kik328288-8415</code>). GitHub를 <b>거치지 않으므로</b> 제재와 무관. 07-28에 이미 검증된 경로 · <b>외부 반영 행위라 승인 필요</b></td></tr>
+      <tr><td>저장소를 익명에게 보이게 하기</td><td class="bad">에이전트 불가</td><td>계정 단위 제재는 <b>GitHub 지원팀 이의신청으로만</b> 해소. 07-28 조사 기록상 처리 <b>3~7 영업일</b>인데 마감까지 영업일이 모자람 → <b>해제를 전제로 계획하면 안 됨</b></td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-blocked">요강</span><div><b>"저장소 링크 접근 가능"이 현재 미충족</b><div class="sub">심사자는 로그인하지 않은 상태로 링크를 엽니다. 제출 링크가 <code>Dacon-dongwon/…</code>이면 <b>404를 봅니다</b>. 이건 코드 문제가 아니라 계정 문제라 이 블록에서 해소할 수 없습니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🐛 배포하고 나서야 보이는 결함 — F14 OG 카드 500</h2>
+    <p class="sub">
+      승인 후 배포하고 <b>검증했더니</b> 상태 OG가 500이었습니다. 지난 세션이 놓친 게 아니라
+      <b>로컬에서는 재현될 수 없는 종류</b>였습니다.
+    </p>
+    <table>
+      <tr><th>엔드포인트</th><th>수정 전</th><th>수정 후</th></tr>
+      <tr><td><code>/t/&lt;code&gt;/opengraph-image</code></td><td class="bad">500</td><td class="ok">200 · 46,178 B</td></tr>
+      <tr><td><code>/t/v1.BROKEN/opengraph-image</code> (F14-R3)</td><td class="bad">500</td><td class="ok">200 · 브랜드 카드</td></tr>
+      <tr><td><code>/opengraph-image</code> (루트)</td><td class="ok">200</td><td class="ok">200 (원래 정상)</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-done">규명</span><div><b>추적기가 못 찾는 경로를 쓰고 있었다</b><div class="sub"><code>og-assets.ts</code>가 <code>join(process.cwd(), 'public', …)</code>으로 경로를 <b>런타임에 조립</b>해서 Next의 파일 추적이 정적으로 잡지 못합니다. 증거는 빌드 산출물에 그대로 있었습니다 — <code>route.js.nft.json</code>에 <b>폰트·폴백·국기가 한 개도 없음</b>. 배포된 람다엔 <code>public/</code>이 없으니(CDN이 따로 서빙) <code>readFile</code>이 ENOENT</div></div></li>
+      <li><span class="tag t-blocked">함정</span><div><b>폴백도 같은 곳에서 읽어서 500이 됐다</b><div class="sub">F14-R4는 렌더가 죽어도 이미지를 내보내라는 규칙인데, 폴백 역시 <code>public/og-fallback.png</code>를 읽습니다. 그래서 <b>catch 안에서 다시 던져</b> 이미지가 아니라 500이 나갔습니다 — R4가 막으려던 상황을 R4가 못 막은 셈</div></div></li>
+      <li><span class="tag t-done">왜 로컬은 통과했나</span><div><b>라우트 종류가 다르다</b><div class="sub">루트 OG는 <code>○</code>(빌드 타임 프리렌더 → CDN 정적 파일)라 <code>public/</code>이 필요 없고, <code>/t/[state]/opengraph-image</code>만 <code>ƒ</code>(요청 시 람다)입니다. 로컬은 <code>public/</code>이 디스크에 있어 어느 쪽이든 성공합니다 — <b>프로덕션에 올려 보기 전에는 드러날 수 없는 결함</b></div></div></li>
+      <li><span class="tag t-progress">정정</span><div><b>루트 OG는 고장이 아니었다</b><div class="sub">프로덕션 응답이 <code>og-fallback.png</code>와 <b>SHA-256까지 일치</b>해 처음엔 "조용히 폴백 중"으로 판단했으나, <code>dev/og/build_fallback.mjs</code>가 <b>폴백 PNG를 <code>OgBrandCard</code>와 같은 컴포넌트·폰트·<code>next/og</code>로 생성</b>합니다 — 정상 렌더도 바이트가 같아집니다. 해시 일치는 고장의 증거가 아니었습니다</div></div></li>
+      <li><span class="tag t-done">처방</span><div><b><code>outputFileTracingIncludes</code>로 자산을 함수 번들에 넣는다</b><div class="sub">수정 후 트레이스에 <b>폰트 2종 · <code>og-fallback.png</code> · 국기 SVG 4종</b>이 전부 들어왔습니다. 폴백까지 포함시킨 이유는 위 함정 그대로 — 하나만 넣으면 catch에서 또 던져 <b>500이 그대로</b>입니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔬 검증</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td><b>197건 통과</b> (10 파일)</td></tr>
+      <tr><td><code>typecheck</code> · <code>lint</code></td><td>오류 0 · 경고 0</td></tr>
+      <tr><td><code>npm run gate</code></td><td>G1·G2·G3 <b>3종 통과</b> — <b>G1 대조 목록이 이 워크트리엔 존재</b>(한글 149건 + 로마자 55건)</td></tr>
+      <tr><td><code>npm run build</code></td><td>통과 · <code>/t/[state]</code> 1 kB · OG 2종 127 B</td></tr>
+      <tr><td>프로덕션 라우트</td><td><code>/</code>·<code>/replay</code>·<code>/replay/{cze,mex,rsa}</code>·<code>/t/&lt;code&gt;</code> <b>전부 200</b> (배포 전 <code>/t/</code>는 404였음)</td></tr>
+      <tr><td>F13-R3</td><td><code>/t/v1.BROKEN</code> → <code>/?link=unreadable</code> 리다이렉트 + 배너 <b>확인</b></td></tr>
+      <tr><td>OG 실물 PNG <b>육안</b></td><td>11토큰 <b>4-3-3 배치</b> · 포지션 4색 · 슬라이더 4종 실제값(높음/높음/보통/매우 높음) · <b>67′ 개입</b> 배지 · 멕시코 국기 · <b>두부(□) 0 · 잘림 0</b></td></tr>
+      <tr><td>머지·<code>main</code> 직접 푸시</td><td><b>0건</b> — <code>gh pr merge</code> 미사용(정책 준수)</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-progress">한계</span><div><b>브라우저 스크린샷 없이 HTTP·실물 PNG로 검증</b><div class="sub">화면 렌더 확인이 필요한 블록이 아니어서 프리뷰 서버를 띄우지 않았습니다. 측정은 PowerShell <code>Invoke-WebRequest</code>(Bash 샌드박스 <code>curl</code>이 전 호스트에서 실패) · <code>gh api</code> · <code>vercel</code> CLI, OG만 <b>실제 PNG를 내려받아 이미지로</b> 확인했습니다</div></div></li>
+      <li><span class="tag t-progress">미실측</span><div><b>실기기 카카오·iOS/Android 공유 시트</b><div class="sub">OG가 이제 실제로 200을 주므로 <b>실기기 미리보기 확인이 처음으로 의미를 갖습니다</b>(P17이 구현 블록으로 이관해 둔 잔여)</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>➡️ 다음 — 소유자 결정이 필요한 지점</h2>
+    <ul>
+      <li><span class="tag t-blocked">결정</span><div><b>제출용 저장소 링크를 어떻게 할 것인가</b><div class="sub">① GitHub 지원팀 이의신청(마감 내 해소 보장 없음) ② 제재와 무관한 <b>제3의 호스팅</b>에 미러 ③ <code>Dacon-Organization</code> 푸시 권한 확보. 셋 다 <b>소유자만</b> 할 수 있습니다</div></div></li>
+      <li><span class="tag t-done">완료</span><div><b>Vercel CLI 배포 — 공유 4종이 프로덕션에 반영됨</b><div class="sub">승인 후 <code>vercel link</code> → <code>vercel --prod</code>. GitHub를 거치지 않으므로 계정 제재와 무관합니다. <b>구 도메인(<code>...-chall.vercel.app</code>)은 사용자가 프로젝트를 삭제해 404</b> — 제출 URL 혼동 위험 소멸, 프로덕션은 <code>-sepia</code> 하나</div></div></li>
+      <li><span class="tag t-done">해소</span><div><b>G1 대조 목록은 이 워크트리에 있었다</b><div class="sub">이월 과제로 적혀 있던 <code>data/gate/real-names.txt</code>가 존재하고 G1이 통과합니다(한글 149 · 로마자 55). <b>단 <code>data/</code>는 gitignore라 워크트리를 따라가지 않으므로</b>, 8/2 최종 검증은 <b>이 워크트리에서</b> 수행해야 합니다</div></div></li>
+      <li><span class="tag t-todo">보류</span><div><b>블록 1(F17 선수 교체) · 블록 2(F18 튜토리얼)</b><div class="sub">사용자 결정에 따라 <b>제출 차단 해소를 우선</b>했습니다. 다음 세션 항목</div></div></li>
+      <li><span class="tag t-progress">권장</span><div><b>실기기에서 카카오·트위터 미리보기 확인</b><div class="sub">OG가 이제 실제로 200이므로 처음으로 확인이 의미를 갖습니다. 카카오 스크랩 캐시는 <b>1시간</b>(P17) — 500이 캐시됐을 수 있어 시간을 두고 재확인</div></div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 월드컵 전술 웹서비스 챌린지 · 마감 2026-08-03 10:00 KST</footer>
+</div>
+</body>
+</html>
