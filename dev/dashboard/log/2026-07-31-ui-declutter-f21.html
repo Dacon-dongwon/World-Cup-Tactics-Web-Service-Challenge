@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 5 — F21 화면 정돈 (공유 모달·고지문 접기·여는 전환) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 5 — F21: <b>읽는 것</b>과 <b>조작하는 것</b>을 가르기</h1>
+  <div class="meta">
+    📅 <b>2026-07-31 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/ui-declutter</code> (기준 <code>e44a456</code>)
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🚀 블록 시작 전 — F20 프로덕션 반영</h2>
+    <p class="sub" style="margin:0">
+      PR #6이 머지되어 <code>e44a456</code>에서 <b>작업 착수 전에 먼저 배포</b>했습니다.
+      GitHub 연동이 죽어 있어 머지만으로는 배포되지 않습니다 — <code>vercel --prod</code> 직접 실행(READY, <code>-sepia</code> 별칭).
+      익명 실측 <b>문자열</b> 판정: <code>상대 경기 선택</code> · <code>segmented--wrap</code> ·
+      <code>멕시코전</code> · <code>남아프리카공화국전</code> 전부 <span class="ok">존재</span>.
+      <code>?m=mex</code> → <code>aria-current="page"</code> + <code>h1</code> "같은 멕시코전, 다른 전술",
+      <code>?m=m2</code>(미지값) → 체코 폴백까지 확인.
+    </p>
+  </section>
+
+  <section>
+    <h2>🎯 무엇이 문제였나 — 실측부터</h2>
+    <p class="sub" style="margin:0 0 10px">
+      사용자 요구: <b>"한 페이지 안에 전부 다 있어서 불편한 것도 있고, 모달이나 애니메이션을 통해
+      UI를 조금 더 깔끔하게."</b> 먼저 <b>무엇이 세로를 먹고 있는지</b> 요소별로 쟀습니다.
+    </p>
+    <table>
+      <tr><th>요소</th><th>모바일 375×667 (top / 높이)</th><th>데스크톱 1280×800</th></tr>
+      <tr><td>피치</td><td>149 / 374</td><td>149 / 384</td></tr>
+      <tr><td>SliderSheet</td><td>773 / 368</td><td>764 / 208</td></tr>
+      <tr><td><b>BenchPanel</b></td><td>1165 / <b>488</b> <span class="sub">(중 고지문 2단락 137)</span></td><td>995 / 325</td></tr>
+      <tr><td><b>PredictionDetails</b></td><td>1652 / <b>703</b> <span class="sub">(중 DotGrid 385)</span></td><td>636 / 703</td></tr>
+      <tr><td><b>ShareSheet(접힘)</b></td><td class="bad">2379 / 99</td><td>1363 / 99</td></tr>
+      <tr><td><b>문서 전체</b></td><td class="bad">2649 (뷰포트 4.0배)</td><td>1633 (2.04배)</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      진짜 문제는 총 길이가 아니었습니다. <b>공유(F13~F16)가 y=2379 — 네 번째 화면 끝</b>이라
+      심사자가 발견하지 못할 수 있고, 요강의 「동적 인터랙션 미작동 = 평가 제외」는
+      <b>찾지 못한 기능에도 결과가 같습니다.</b> 게다가 인라인 패널은 카드 미리보기를 펼치며
+      문서를 ~400px 밀어 <b>방금 누른 버튼을 화면 밖으로</b> 보냈습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🧭 판정 기준은 새로 만들지 않았습니다 — F18 §4를 그대로</h2>
+    <p class="sub" style="margin:0 0 10px">
+      <b>"조작 경로의 중간 단계인가?"</b> 아니면 모달이 정당하다.
+      <code>PlayerInfoCard</code>가 팝오버로 남은 이유(F03 이동의 중간 단계)와 정확히 반대편입니다.
+    </p>
+    <table>
+      <tr><th>대상</th><th>중간 단계?</th><th>JS 없이 필요?</th><th>결론</th></tr>
+      <tr><td>공유 시트</td><td>아니오</td><td>아니오 — <b>원래부터 100% JS 의존</b></td><td class="ok">&lt;dialog&gt;</td></tr>
+      <tr><td>벤치 고지문</td><td>아니오</td><td><b>예</b> — 무엇을 구현 안 했는지 밝히는 글</td><td class="ok">&lt;details&gt;</td></tr>
+      <tr><td>확률·배치·출처 고지</td><td>—</td><td>예</td><td>손대지 않음 (F08-R5)</td></tr>
+      <tr><td>경기 선택 칩</td><td>—</td><td>예 (앵커)</td><td>손대지 않음 (F20-R4)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>✅ 무엇을 했나 — 4건</h2>
+    <ul>
+      <li><span class="tag t-done">완료</span><div>
+        <b>공유를 모달로 + 진입점을 첫 화면으로.</b> 피치 아래 <b>액션 줄</b>(<code>[사용법] [내 전술 공유]</code>)로
+        올렸습니다. F18이 이미 "독립 진입점 자리"로 정의한 곳이고 실측 모바일 y=534 · 데스크톱 y=545 —
+        <b>양쪽 다 첫 화면 안</b>. <b>행 높이는 늘지 않았습니다</b>(이미 44px 버튼 행). 컴포넌트 시그니처를
+        건드리지 않아 <b>S2b(리플레이 개입) 공유도 함께 승격</b>됐습니다.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>결과 문구는 모달 안.</b> 처음엔 밖에 두려 했으나 <code>showModal()</code>이 배경을 inert로
+        만들어 <b>정작 공유를 실행하는 동안 보이지도 낭독되지도 않습니다.</b> F15는 실행 후 자동으로
+        닫지 않으므로 사용자는 그 자리에서 읽습니다.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>벤치 고지문 2단락 → <code>&lt;details&gt;</code></b> (모달 아님).
+        모달은 JS가 죽으면 안 열리는데 이 글은 "체력·속도를 계산에 안 쓴다"·"3회 교체 기회는 안 다룬다" —
+        <b>JS와 무관하게 읽혀야</b> 합니다(F08-R5). <code>&lt;summary&gt;</code>가 남아
+        조용히 빼지 않는다는 규약(F17-R8·F19-R9)을 지킵니다.
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        <b>모달 3종 공통 여는 전환</b>(<code>@starting-style</code> · <code>translate</code> 8px · 120ms).
+        F18의 "전환 없음" 결론을 갱신 — 사유였던 "얻는 것이 없는 자리"라는 전제가 바뀌었습니다.
+        120ms는 <code>TRANSITION_MS</code>·DESIGN.md §5와 <b>같은 값</b>(새 상수 아님).
+      </div></li>
+      <li><span class="tag t-done">완료</span><div>
+        CSS는 <b>셀렉터 병기</b>로만 추가 — <code>.share__dialog</code>·<code>__panel</code>·
+        <code>__head</code>·<code>__close</code>·<code>__foot</code>·<code>.share__open</code>.
+        <b>값 복제 0건.</b> <code>tests/declutter.test.ts</code>가 병기를 고정합니다.
+      </div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⚠️ 관측 한계가 설계를 바꿨습니다 — 모달에 투명도를 걸지 않음</h2>
+    <p class="sub" style="margin:0 0 10px">
+      흔한 구성은 <code>opacity: 0</code>에서 시작해 <code>display</code>·<code>overlay</code>에
+      <code>allow-discrete</code>를 거는 것입니다. 그 구성의 <b>실패 모드는 "모달이 통째로 안 보임"</b>입니다.
+    </p>
+    <p class="sub" style="margin:0 0 10px">
+      실측 브라우저 페인이 프레임을 만들지 않아(<code>document.hidden === true</code>)
+      <b>전환의 진행을 관측할 수 없었습니다.</b> 처음 넣은 <code>allow-discrete</code> 구성은 400ms 뒤에도
+      <code>opacity: 0</code>이었는데, 그것이 <i>버그인지 페인 때문인지 가릴 방법이 없었습니다.</i>
+    </p>
+    <p class="sub" style="margin:0">
+      그래서 <b>움직이는 것을 <code>translate</code> 하나로 줄였습니다.</b> 눈으로 확인하지 못한 효과에
+      "보이느냐 마느냐"를 걸지 않습니다 — 이 구성이 멈추면 상자가 <b>8px 아래에 설 뿐</b>이고
+      읽고 누르는 데 지장이 없습니다. 실측으로 <code>opacity: 1 · 343×573 · visibility: visible</code>,
+      포커스가 모달 안(<code>share__close</code>)임을 확인했습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🔬 브라우저 실측 (dev)</h2>
+    <table>
+      <tr><th>확인</th><th>결과</th></tr>
+      <tr><td>모바일 375×667 문서 높이</td><td class="ok">2649 → <b>2423px</b> (-226 · -8.5%)</td></tr>
+      <tr><td>데스크톱 1280×800 문서 높이</td><td class="ok">1633 → <b>1509px</b> (-124 · -7.6%)</td></tr>
+      <tr><td>액션 줄 높이 (버튼 2개 합류 후)</td><td class="ok">모바일 91 · 데스크톱 72 — <b>불변</b></td></tr>
+      <tr><td>두 버튼 상자 정렬</td><td class="ok">높이 44px · top 564 동일</td></tr>
+      <tr><td>모달 열기 — 카드 미리보기·본문 스크롤</td><td class="ok">존재 · <code>overflow-y: auto</code></td></tr>
+      <tr><td>닫기 4경로 (Esc / 배경 / ✕ / <code>close()</code>)</td><td class="ok">전부 닫힘</td></tr>
+      <tr><td>열고 닫은 뒤 문서 높이</td><td class="ok">2423px <b>불변</b></td></tr>
+      <tr><td>모달 가시성 (전환 정지 상태에서)</td><td class="ok">opacity 1 · 343×573 · 포커스 모달 안</td></tr>
+      <tr><td>벤치 <code>&lt;details&gt;</code> 접힘/열림</td><td class="ok">44 → 130px · summary 포커스 가능</td></tr>
+      <tr><td>BenchPanel 전체</td><td class="ok">488 → 387px</td></tr>
+      <tr><td>다크 테마 — 모달·버튼 테두리</td><td class="ok"><code>--color-line</code> rgb(42 52 66) · <b>흰 테두리 0건</b></td></tr>
+      <tr><td><b>확률 회귀</b> — 슬라이더 극단 왕복 (1.8초 대기)</td><td class="ok">49 → <b>52</b> → <b>39</b> (값이 실제로 갈림)</td></tr>
+      <tr><td><b>확률 회귀</b> — 포메이션 전환 후</td><td class="ok">39 유지 → 최대 52 <b>동결 없음</b></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>🚫 하지 않은 것 (사유를 문서에 남김)</h2>
+    <ul>
+      <li><span class="tag t-todo">제외</span><div>
+        <b>DotGrid 385px</b> — 확률의 핵심 시각화. F08-R5 "확률을 모달로 옮기지 않는다"
+      </div></li>
+      <li><span class="tag t-todo">제외</span><div>
+        <b>HOPs(104)·정밀 시뮬레이션(44) 모달行</b> — 옮겨도 R5 무손실이지만 모달 넷은 과하고,
+        "개별 시뮬레이션"은 심사자가 볼 만한 것이라 숨기지 않음
+      </div></li>
+      <li><span class="tag t-todo">제외</span><div>
+        <b>하단 바 탭·아코디언화</b> — P22("벤치를 모드 뒤에 숨기면 원래 문제가 형태만 바꿔 남는다")를
+        뒤집고, 데스크톱에서 벤치를 좁은 열로 빼면 15칩이 오히려 세로로 길어짐(821px 폭에서 283px)
+      </div></li>
+      <li><span class="tag t-todo">제외</span><div>
+        <b>조작 안내문 축약</b> — 계획에는 있었으나 실측 결과 회수량이 ~20px뿐이었고,
+        시각 안내에서 키보드 절차를 빼는 대가가 더 큼. <b>손대지 않음</b>
+      </div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증 전량</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td class="ok">288건 통과 (267 → <b>+21</b> F21)</td></tr>
+      <tr><td><code>npm run typecheck</code></td><td class="ok">통과</td></tr>
+      <tr><td><code>npm run lint</code></td><td class="ok">경고·오류 0</td></tr>
+      <tr><td><code>npm run gate</code></td><td class="ok">G1~G3 전부 통과</td></tr>
+      <tr><td><code>npm run build</code></td><td class="ok">통과 · <code>/</code> 12.2 kB / 160 kB</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>📚 문서 반영 (버전업 없이 vNEXT 누적)</h2>
+    <ul>
+      <li><span class="tag t-done">신설</span><div><code>F21_화면_정돈.md</code> — EARS 8건(IF-THEN <b>5건</b>) · 실측표 · 판정 적용표</div></li>
+      <li><span class="tag t-done">개정</span><div><b>F15</b> — <b>F15-R7</b> 신설(진입점 첫 화면 + 모달) · 배경 절 · GWT 2건</div></li>
+      <li><span class="tag t-done">개정</span><div><b>F17-R8</b>·<b>F19 §3.3</b> — 고지문 <code>&lt;details&gt;</code> 반영, R9 성립 근거 명시</div></li>
+      <li><span class="tag t-done">개정</span><div><b>F18 §4.5</b> 신설 — "전환 효과 없음" 결론 갱신 + 전제가 바뀐 사유</div></li>
+      <li><span class="tag t-done">개정</span><div><b>화면흐름</b> S1 골격(액션 줄·벤치 details)·U1 7단계</div></li>
+      <li><span class="tag t-done">개정</span><div>기능명세 인덱스 — "P1 — 화면 정돈" 그룹 신설 · F01~F21</div></li>
+      <li><span class="tag t-done">누적</span><div>vNEXT 변경노트 <b>8행</b></div></li>
+      <li><span class="tag t-done">기록</span><div>RESEARCH-LOG <b>D-2h 착수 판정 — 신규 적재 0건</b> (T1~T5 미발동 사유 표 + 관측 한계 1건)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📋 다음 할 일</h2>
+    <ul>
+      <li><span class="tag t-todo">대기</span><div>
+        <b>블록 6 / 요구 4</b> — F10·F11·F12를 "재생→일시정지→개입→재개" 한 흐름으로 재조립.
+        <span class="sub">먼저 가능/불가능을 가를 것: 분 단위 실제 라인업 재현은 <code>sub</code> 이벤트에
+        IN/OUT 방향 필드가 없어 불가. F12 차트가 현재 <b>클라이언트 JS 0 B</b>인 성질을 깰지 먼저 결정</span>
+      </div></li>
+      <li><span class="tag t-blocked">위험</span><div>
+        <b>B8 통째로 남음</b> — 실기기 QA·시연 영상·문서 v1.1 일괄 버전업.
+        🔴 <b>8/2 18:00 KST를 넘으면 요구 4를 버리고 B8로</b>
+      </div></li>
+      <li><span class="tag t-blocked">차단</span><div>저장소 <b>익명 404</b> — 요강 미충족. 소유자만 해소 가능</div></li>
+      <li><span class="tag t-todo">잔여</span><div>
+        <code>--color-text-4</code> 다크 대비 2.94:1 · <code>.player-token</code> 링 대비 미달 — 동결 팔레트 항목, 별도 과제
+      </div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 블록 5 · 머지는 소유자가 GitHub 웹에서 Squash and Merge</footer>
+</div>
+</body>
+</html>
