@@ -94,6 +94,25 @@
   </section>
 
   <section>
+    <h2>🔑 "PR 탭에 숫자가 안 뜬다"의 원인 — REST와 GraphQL이 갈린다</h2>
+    <p class="sub">
+      소유자가 PR #1을 화면에서 보지 못한 이유를 실측으로 특정했습니다. PR이 안 만들어진 것도,
+      <code>main</code>으로 안 간 것도 아니었습니다.
+    </p>
+    <table>
+      <tr><th>조회 계층</th><th>결과</th></tr>
+      <tr><td>REST <code>/pulls?state=open</code></td><td class="ok">#2 open · mergeable=true · clean</td></tr>
+      <tr><td>GraphQL <code>repository.pullRequests(states: OPEN)</code></td><td class="bad">totalCount <b>0</b></td></tr>
+      <tr><td>GraphQL <code>repository.pullRequests</code> (전 상태)</td><td class="bad">totalCount <b>0</b></td></tr>
+      <tr><td><code>gh pr list</code> (GraphQL 경유)</td><td class="bad"><code>[]</code></td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-blocked">규명</span><div><b>웹 UI는 GraphQL을 쓴다</b><div class="sub">그래서 <b>Pull requests 탭이 0으로 보입니다</b>. PR은 실재하고 열려 있는데 UI를 채우는 계층만 비어 있습니다 — 익명 404·Actions 비활성과 같은 계정 제재의 또 다른 표면으로 보입니다</div></div></li>
+      <li><span class="tag t-done">희소식</span><div><b>그래도 머지 경로는 살아 있다</b><div class="sub">PR #1은 <code>merged_by</code> = <b><code>dev-dongwon05253</code></b>, 즉 <b>소유자가 실제로 웹에서 머지했습니다</b>(<code>dc29b39</code>). 목록에 안 뜰 뿐 <b>PR 상세 URL로 직접 들어가면 동작</b>한다는 뜻입니다 — 다음 PR도 같은 방법으로 처리하면 됩니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
     <h2>⛔ 같은 원인이 <b>CI와 배포</b>도 함께 끊고 있었다</h2>
     <p class="sub">
       가시성만의 문제가 아닙니다. 제재는 저장소에 붙은 <b>자동화 전부</b>를 함께 멈춰 놓았습니다.
