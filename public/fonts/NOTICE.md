@@ -7,20 +7,34 @@
 | `RFSans-400.subset.woff2` | 본문·라벨 (Regular) |
 | `RFSans-600.subset.woff2` | 섹션 라벨 (SemiBold) |
 | `RFSans-700.subset.woff2` | 확률 수치·제목 (Bold) |
+| `RFSans-og-400.otf` | **OG 이미지 전용** 라벨 (Regular) |
+| `RFSans-og-700.otf` | **OG 이미지 전용** 수치·제목 (Bold) |
 | `OFL.txt` | SIL Open Font License 1.1 원문 사본 |
 
 ## 출처와 파생 관계
 
 원본은 **Pretendard** (Copyright © Kil Hyung-jin, <https://github.com/orioncactus/pretendard>)
-이며 **SIL Open Font License 1.1**로 배포됩니다. 위 `woff2` 3종은 그 원본을
-KS X 1001 완성형 한글 2,350자 + Latin + 기호 범위로 **서브셋한 파생본**입니다.
+이며 **SIL Open Font License 1.1**로 배포됩니다. 위 5개 파일은 전부 그 원본을
+서브셋한 **파생본**입니다 — `woff2` 3종은 KS X 1001 완성형 한글 2,350자 + Latin + 기호,
+`otf` 2종은 OG 카드가 실제로 찍는 182자입니다.
 
-생성 절차는 [`dev/fonts/subset_pretendard.py`](../../dev/fonts/subset_pretendard.py)에
-전부 들어 있고, 같은 명령으로 재현됩니다.
+생성 절차는 두 스크립트에 전부 들어 있고, 같은 명령으로 재현됩니다.
 
 ```bash
 python dev/fonts/subset_pretendard.py
+python dev/fonts/subset_og.py
 ```
+
+### OG용 파일만 `otf`인 이유
+
+OG 이미지는 Next.js의 `next/og`(satori + resvg)가 서버에서 그리는데, **satori는 WOFF2를
+읽지 못합니다**(지원 형식은 TTF·OTF·WOFF). 화면용 `woff2`를 그대로 넘기면 파싱이 실패해
+모든 카드가 기본 브랜드 카드로 떨어집니다. 그렇다고 2,350자 서브셋을 OTF로 풀면 400KB를
+넘어 서버 함수가 요청마다 읽기에 과하므로, **OG 카드가 실제로 쓰는 글자만** 따로 뽑습니다.
+
+문자 목록(`OG_STRINGS`)은 화면 문구를 **문장 통째로** 적습니다 — 글자를 손으로 추리면
+빠뜨린 한 글자가 이미지에서 두부(□)로 나가고, 실물 PNG를 열어 보기 전에는 발견되지
+않기 때문입니다. **카드 문구를 고치면 `dev/fonts/subset_og.py`도 함께 고쳐야 합니다.**
 
 ## 왜 이름이 "RF Sans"인가
 

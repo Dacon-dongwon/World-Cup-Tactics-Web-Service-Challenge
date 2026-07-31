@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { TacticsBoard } from '@/components/tactics/TacticsBoard';
 import { defaults, getMatch, playersFile } from '@/lib/data';
+import { decodeShareState, type ShareState } from '@/lib/share/state';
 
 /**
  * S1 전술보드 (F01·F02·F03·F04·F08)
@@ -14,7 +15,19 @@ import { defaults, getMatch, playersFile } from '@/lib/data';
  * **초기 HTML에 피치·토큰·슬라이더·확률이 전부 들어 있습니다** — F08-R1(첫 페인트에 확률)과
  * F08-R5(JS 실패 시 정적 화면)를 같은 구조로 만족시킵니다.
  *
- * F08-R6(공유 URL 상태 우선)은 F13(B7) 범위라 아직 `searchParams`를 읽지 않습니다.
+ * ## F08-R6 — 공유 URL 상태가 기본값보다 우선한다
+ *
+ * `?s=<state>`는 S3의 "내 전술로 바꿔보기"가 넘겨 주는 값입니다. **서버가 디코드해서**
+ * 초기 전술로 내려보내므로 첫 페인트부터 공유된 배치가 보입니다 — 기본 전술이 한 번
+ * 그려졌다가 바뀌지 않습니다. 경로(`/t/...`)가 아니라 쿼리인 이유는, 이 화면이 조작하는
+ * 화면이라 사용자가 전술을 바꾸는 순간 URL의 상태가 낡기 때문입니다. 낡은 상태를 경로에
+ * 박아 두면 주소창이 화면과 어긋난 채로 남습니다.
+ *
+ * ## 읽을 수 없는 링크 안내가 토스트가 아니라 배너인 이유 (F13-R3)
+ *
+ * R3의 문구는 "토스트"지만, 토스트는 JS로 띄웁니다. 링크가 깨졌다는 사실을 알려야 할
+ * 상황에서 JS까지 죽어 있으면 안내가 통째로 사라집니다. 서버가 그리는 `role="status"`
+ * 배너는 같은 문구를 같은 시점에 전달하면서 JS에 의존하지 않습니다.
  *
  * ## 헤더를 한 줄로 줄인 이유 (디자인 재설계 블록)
  *
@@ -22,8 +35,21 @@ import { defaults, getMatch, playersFile } from '@/lib/data';
  * ("선수를 옮기고 슬라이더를 움직여 보세요")은 피치 아래 조작 안내와 내용이 겹치므로
  * 헤더에서 뺍니다 — 같은 말을 두 번 하면서 세로를 쓸 이유가 없습니다.
  */
-export default function Home() {
-  const match = getMatch(defaults.opponentMatchId);
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const rawState = typeof params.s === 'string' ? params.s : null;
+  const decoded = rawState ? decodeShareState(rawState) : null;
+
+  const initialTactics: ShareState | null = decoded?.ok ? decoded.state : null;
+  // `/t/[state]`가 읽지 못한 링크를 여기로 넘길 때 다는 표식
+  const unreadable = params.link === 'unreadable' || (decoded !== null && !decoded.ok);
+
+  const matchId = initialTactics?.opponentMatchId ?? defaults.opponentMatchId;
+  const match = getMatch(matchId);
   const opponent = playersFile.teams.find((team) => team.id === match.opponentId);
   const opponentName = opponent?.nameKo ?? '상대';
 
@@ -54,6 +80,12 @@ export default function Home() {
         </div>
       </header>
 
+      {unreadable ? (
+        <p className="link-notice" role="status">
+          링크를 읽을 수 없어 기본 전술로 시작합니다.
+        </p>
+      ) : null}
+
       <noscript>
         <p className="mb-4 rounded-lg border border-warn/50 bg-surface p-3 text-[15px] text-text-2">
           이 브라우저에서 JavaScript가 꺼져 있어 전술을 바꿀 수 없습니다. 화면의 배치와
@@ -61,7 +93,11 @@ export default function Home() {
         </p>
       </noscript>
 
-      <TacticsBoard opponentMatchId={defaults.opponentMatchId} opponentName={opponentName} />
+      <TacticsBoard
+        opponentMatchId={matchId}
+        opponentName={opponentName}
+        initialTactics={initialTactics}
+      />
 
       <footer className="mt-6 text-[12px] text-text-4">
         선수명은 전부 가공명입니다 · 비공식 팬 프로젝트
