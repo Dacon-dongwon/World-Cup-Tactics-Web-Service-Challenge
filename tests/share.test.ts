@@ -38,22 +38,41 @@ import type { Probabilities } from '@/types/data';
 /** 좌표 양자화 단위(1/100)의 절반 — 왕복 오차 허용치 */
 const QUANT_TOLERANCE = 0.005;
 
+/** 기본 배정과 다른 선발 11명 — 왕복이 선발까지 보존하는지 보려면 기본값이면 안 된다 */
+const sampleLineup = [2, 3, 5, 7, 9, 12, 14, 16, 21, 23, 25];
+
 const sampleState: ShareState = {
   formationId: 'f352',
   positions: getFormation('f352').slots.map((slot) => ({ x: slot.x, y: slot.y })),
   sliders: { lineHeight: 72, pressing: 34, width: 50, tempo: 91 },
   opponentMatchId: 'mex',
   interventionMinute: 63,
+  lineup: sampleLineup,
 };
 
-/** 29바이트 페이로드를 손으로 조립한다 — 정상 인코더로는 만들 수 없는 값을 넣기 위해 */
+/**
+ * **v1** 페이로드(29바이트)를 손으로 조립한다 — 정상 인코더로는 만들 수 없는 값을 넣기 위해.
+ *
+ * F17이 v2(40바이트)를 도입한 뒤에도 이 헬퍼는 v1로 남습니다. 아래 테스트들이 그대로
+ * 통과한다는 사실 자체가 **이미 발행된 v1 링크가 계속 읽힌다**는 증거이기 때문입니다.
+ */
 function craft(bytes: number[]): string {
   return `v1.${Buffer.from(Uint8Array.from(bytes)).toString('base64url')}`;
 }
 
-/** 유효한 기본 페이로드 (좌표·슬라이더 전부 50, 상대 cze, 개입 없음) */
+/** v2 페이로드(40바이트)를 손으로 조립한다 */
+function craftV2(bytes: number[]): string {
+  return `v2.${Buffer.from(Uint8Array.from(bytes)).toString('base64url')}`;
+}
+
+/** 유효한 기본 v1 페이로드 (좌표·슬라이더 전부 50, 상대 cze, 개입 없음) */
 function basePayload(): number[] {
   return [0, ...Array.from({ length: 22 }, () => 50), 50, 50, 50, 50, 1, 255];
+}
+
+/** 유효한 기본 v2 페이로드 = v1 + 선발 11칸 */
+function basePayloadV2(lineup: number[] = sampleLineup): number[] {
+  return [...basePayload(), ...lineup];
 }
 
 describe('F13 전술 상태 URL 인코딩', () => {
@@ -80,7 +99,7 @@ describe('F13 전술 상태 URL 인코딩', () => {
 
   it('버전 프리픽스를 달고, P17 안전선(2,000자)의 한참 아래에 머문다', () => {
     const encoded = encodeShareState(sampleState);
-    expect(encoded.startsWith('v1.')).toBe(true);
+    expect(encoded.startsWith('v2.')).toBe(true);
     expect(shareStatePath(sampleState)).toBe(`/t/${encoded}`);
     // 도메인(약 60자)을 더해도 안전선의 1/10 미만이어야 한다
     expect(encoded.length).toBeLessThan(64);
@@ -109,11 +128,63 @@ describe('F13 전술 상태 URL 인코딩', () => {
     expect(decodeShareState(craft([...basePayload(), 0])).ok).toBe(false);
   });
 
-  it('R4 — 미지원 버전은 크래시 없이 version으로 구분된다', () => {
-    const result = decodeShareState(craft(basePayload()).replace('v1.', 'v2.'));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.reason).toBe('version');
+  it('R4 — 길이표에 없는 버전은 크래시 없이 version으로 구분된다', () => {
+    for (const prefix of ['v3.', 'v0.', 'x1.']) {
+      const result = decodeShareState(craft(basePayload()).replace('v1.', prefix));
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.reason).toBe('version');
+    }
+  });
+
+  it('F17 — v1 링크는 계속 읽히고, 선발만 "말하지 않음"으로 남는다', () => {
+    // 이미 발행돼 유통 중인 링크가 죽지 않는다는 것이 이 테스트의 내용이다
+    const result = decodeShareState(craft(basePayload()));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.lineup).toBeNull();
+    expect(result.state.formationId).toBe(FORMATION_CODES[0]);
+    expect(result.repairs).toEqual([]);
+  });
+
+  it('F17 — v2는 선발 11명을 그대로 왕복시킨다', () => {
+    const result = decodeShareState(encodeShareState(sampleState));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.lineup).toEqual(sampleLineup);
+  });
+
+  it('F17 — 선발 칸이 센티넬이면 "기본 배정"이지 손상이 아니다', () => {
+    const result = decodeShareState(craftV2(basePayloadV2(Array.from({ length: 11 }, () => 255))));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.lineup).toBeNull();
+    expect(result.repairs).toEqual([]);
+  });
+
+  it('F17 — 스쿼드 밖 번호나 중복 선발은 11명을 통째로 버린다', () => {
+    // 26명 밖(코드 30)
+    const outOfRange = decodeShareState(craftV2(basePayloadV2([30, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])));
+    expect(outOfRange.ok).toBe(true);
+    if (outOfRange.ok) {
+      expect(outOfRange.state.lineup).toBeNull();
+      expect(outOfRange.repairs).toContain('lineup-dropped');
+    }
+
+    // 같은 선수가 두 자리에 — 축구에 없는 상태
+    const duplicated = decodeShareState(craftV2(basePayloadV2([1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])));
+    expect(duplicated.ok).toBe(true);
+    if (duplicated.ok) {
+      expect(duplicated.state.lineup).toBeNull();
+      expect(duplicated.repairs).toContain('lineup-dropped');
+    }
+  });
+
+  it('F17 — v2 길이가 어긋나면 통과하지 못한다', () => {
+    expect(decodeShareState(craftV2(basePayloadV2().slice(0, 39))).ok).toBe(false);
+    expect(decodeShareState(craftV2([...basePayloadV2(), 0])).ok).toBe(false);
+    // v1 길이를 v2 프리픽스로 보내는 것도 스키마 위반이다
+    expect(decodeShareState(craftV2(basePayload())).ok).toBe(false);
   });
 
   it('R5 — 범위를 벗어난 좌표·슬라이더는 경계값으로 클램프해 복원한다', () => {
@@ -171,6 +242,7 @@ describe('F13 전술 상태 URL 인코딩', () => {
           sliders: defaults.sliders,
           opponentMatchId: matchId,
           interventionMinute: null,
+          lineup: null,
         };
         const result = decodeShareState(encodeShareState(state));
         expect(result.ok).toBe(true);

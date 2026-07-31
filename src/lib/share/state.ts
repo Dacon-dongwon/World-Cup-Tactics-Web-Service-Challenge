@@ -21,13 +21,21 @@
  * (F13 §8 보안 경계 — 화이트리스트 스키마 검증만).
  *
  * ```
- * v1.<base64url 39자>
+ * v2.<base64url 54자>
  *  byte 0      포메이션 코드      FORMATION_CODES 인덱스
  *  byte 1..22  좌표 11쌍(x,y)     각 0~100 정수 (정규화 0~1의 양자화)
  *  byte 23..26 슬라이더 4값       SLIDER_CODES 순서, 0~100
  *  byte 27     상대 경기 코드      0 = 미지정, 1~3 = MATCH_CODES
  *  byte 28     개입 분            0~90 = 리플레이 개입, 255 = 자유 전술
+ *  byte 29..39 선발 11명 코드     0~25 = 한국 스쿼드 일련번호, 255 = 기본 배정 (F17)
  * ```
+ *
+ * ## v1(29바이트)을 계속 읽는다
+ *
+ * F17이 선발 11명을 실으면서 길이가 29 → 40으로 늘었습니다. 여기서 v1을 버리면 **이미
+ * 배포돼 유통 중인 링크와 그 OG 미리보기가 통째로 죽습니다.** 버전이 곧 길이이므로 분기는
+ * 한 줄이고, v1은 "선발을 말하지 않은 링크"(`lineup: null`)로 읽습니다 — 호출자가 기본
+ * 배정으로 채웁니다. 새 링크는 전부 v2로 발행됩니다.
  *
  * ## 관용의 원칙 — 못 읽으면 기본값, 읽히면 최대한 살린다
  *
@@ -57,8 +65,8 @@ export const MATCH_CODES: readonly MatchId[] = ['cze', 'mex', 'rsa'];
 /** 슬라이더 직렬화 순서 — `SLIDER_KEYS`(화면 순서)와 별개로 고정한다 */
 export const SLIDER_CODES: readonly SliderKey[] = ['lineHeight', 'pressing', 'width', 'tempo'];
 
-/** 지원 버전 프리픽스. 다른 값이면 F13-R4로 간다 */
-export const SHARE_VERSION = 'v1';
+/** 새 링크를 발행할 때 쓰는 버전. 디코드는 `PAYLOAD_BYTES`의 키를 전부 받는다 */
+export const SHARE_VERSION = 'v2';
 
 /** 좌표·슬라이더 양자화 상한 (0~100 정수) */
 const QUANT_MAX = 100;
@@ -70,7 +78,30 @@ const MAX_MINUTE = 90;
 const NO_MINUTE = 255;
 
 const SLOT_COUNT = 11;
-const PAYLOAD_BYTES = 1 + SLOT_COUNT * 2 + SLIDER_CODES.length + 1 + 1;
+
+/** 상대 경기 코드가 앉는 자리 — v1·v2 공통 */
+const MATCH_BYTE = 1 + SLOT_COUNT * 2 + SLIDER_CODES.length;
+/** 개입 분 */
+const MINUTE_BYTE = MATCH_BYTE + 1;
+/** 선발 11명이 시작하는 자리 (v2 전용) */
+const LINEUP_OFFSET = MINUTE_BYTE + 1;
+
+/**
+ * 버전별 길이표 — **길이가 곧 스키마다**
+ *
+ * 이 표에 없는 버전이면 F13-R4(안전 폴백)로 갑니다. 새 버전을 추가할 때는 여기에 한 줄만
+ * 넣으면 되고, 그것이 이 코덱에 버전 분기가 흩어지지 않게 하는 장치입니다.
+ */
+const PAYLOAD_BYTES: Readonly<Record<string, number>> = {
+  v1: LINEUP_OFFSET,
+  v2: LINEUP_OFFSET + SLOT_COUNT,
+};
+
+/** 한국 스쿼드 인원 — 선발 코드의 상한 (0~25) */
+const SQUAD_SIZE = 26;
+
+/** "선발을 말하지 않음" 센티넬. 0은 유효한 선수 코드라 0을 쓸 수 없다 */
+const NO_PLAYER = 255;
 
 /* ---------------------------------------------------------------------------
  * 타입
@@ -90,6 +121,14 @@ export interface ShareState {
   opponentMatchId: MatchId | null;
   /** 리플레이 개입 분. `null`이면 자유 전술(S1) */
   interventionMinute: number | null;
+  /**
+   * 선발 11명의 한국 스쿼드 코드(0~25), 슬롯 순서 (F17).
+   *
+   * `null`은 "링크가 선발을 말하지 않았다"는 뜻이고 — v1 링크가 전부 그렇습니다 — 기본
+   * 배정으로 채우는 것은 호출자 몫입니다. `opponentMatchId`가 `null`일 때와 같은 규약으로,
+   * 이 파일이 `players.json`을 읽지 않기 때문입니다.
+   */
+  lineup: number[] | null;
 }
 
 /** 값을 살리려고 잘라 낸 흔적 — 화면이 "일부만 복원됐다"고 말할 근거 */
@@ -97,7 +136,9 @@ export type ShareRepair =
   | 'coordinate-clamped'
   | 'slider-clamped'
   | 'minute-clamped'
-  | 'replay-dropped';
+  | 'replay-dropped'
+  /** 선발 코드가 범위 밖이거나 같은 선수가 두 번 — 전체를 기본 배정으로 되돌렸다 (F17) */
+  | 'lineup-dropped';
 
 export type ShareDecodeResult =
   | { ok: true; state: ShareState; repairs: readonly ShareRepair[] }
@@ -174,9 +215,9 @@ function quantizeSlider(value: number): number {
   return Math.min(QUANT_MAX, Math.max(0, Math.round(value)));
 }
 
-/** `v1.<base64url>` — URL 경로 세그먼트에 그대로 들어가는 문자열 */
+/** `v2.<base64url>` — URL 경로 세그먼트에 그대로 들어가는 문자열 */
 export function encodeShareState(state: ShareState): string {
-  const bytes = new Uint8Array(PAYLOAD_BYTES);
+  const bytes = new Uint8Array(LINEUP_OFFSET + SLOT_COUNT);
 
   const formationIndex = FORMATION_CODES.indexOf(state.formationId);
   // 알 수 없는 포메이션은 코드표의 첫 값으로 적는다. 링크를 못 만드는 것보다 낫고,
@@ -194,13 +235,23 @@ export function encodeShareState(state: ShareState): string {
   });
 
   const matchIndex = state.opponentMatchId ? MATCH_CODES.indexOf(state.opponentMatchId) : -1;
-  bytes[PAYLOAD_BYTES - 2] = matchIndex >= 0 ? matchIndex + 1 : 0;
+  bytes[MATCH_BYTE] = matchIndex >= 0 ? matchIndex + 1 : 0;
 
   const minute = state.interventionMinute;
-  bytes[PAYLOAD_BYTES - 1] =
+  bytes[MINUTE_BYTE] =
     minute === null || !Number.isFinite(minute)
       ? NO_MINUTE
       : Math.min(MAX_MINUTE, Math.max(0, Math.round(minute)));
+
+  // F17 — 선발을 말하지 않는 상태는 11칸 전부 센티넬. 링크는 여전히 v2 길이를 유지하므로
+  // "길이가 곧 스키마"가 깨지지 않는다
+  for (let slot = 0; slot < SLOT_COUNT; slot += 1) {
+    const code = state.lineup?.[slot];
+    bytes[LINEUP_OFFSET + slot] =
+      code === undefined || !Number.isFinite(code) || code < 0 || code >= SQUAD_SIZE
+        ? NO_PLAYER
+        : Math.round(code);
+  }
 
   return `${SHARE_VERSION}.${toBase64Url(bytes)}`;
 }
@@ -225,12 +276,13 @@ export function decodeShareState(raw: string): ShareDecodeResult {
   if (separator <= 0) return { ok: false, reason: 'format' };
 
   const version = raw.slice(0, separator);
-  // F13-R4 — 구버전·미래 버전 링크가 크래시하지 않고 안내로 끝난다
-  if (version !== SHARE_VERSION) return { ok: false, reason: 'version' };
+  // F13-R4 — 길이표에 없는 버전(미래 버전·오타)은 크래시하지 않고 안내로 끝난다
+  const expectedBytes = PAYLOAD_BYTES[version];
+  if (expectedBytes === undefined) return { ok: false, reason: 'version' };
 
   const bytes = fromBase64Url(raw.slice(separator + 1));
-  // 길이가 곧 스키마다. 한 바이트라도 모자라거나 남으면 이 문자열은 v1이 아니다
-  if (!bytes || bytes.length !== PAYLOAD_BYTES) return { ok: false, reason: 'format' };
+  // 길이가 곧 스키마다. 한 바이트라도 모자라거나 남으면 그 버전의 문자열이 아니다
+  if (!bytes || bytes.length !== expectedBytes) return { ok: false, reason: 'format' };
 
   const repairs = new Set<ShareRepair>();
 
@@ -256,10 +308,10 @@ export function decodeShareState(raw: string): ShareDecodeResult {
     sliders[key] = Math.min(QUANT_MAX, value);
   });
 
-  const matchCode = bytes[PAYLOAD_BYTES - 2] ?? 0;
+  const matchCode = bytes[MATCH_BYTE] ?? 0;
   const opponentMatchId = matchCode >= 1 ? (MATCH_CODES[matchCode - 1] ?? null) : null;
 
-  const rawMinute = bytes[PAYLOAD_BYTES - 1] ?? NO_MINUTE;
+  const rawMinute = bytes[MINUTE_BYTE] ?? NO_MINUTE;
   let interventionMinute: number | null = null;
   if (rawMinute !== NO_MINUTE) {
     if (opponentMatchId === null) {
@@ -271,9 +323,34 @@ export function decodeShareState(raw: string): ShareDecodeResult {
     }
   }
 
+  /*
+    F17 선발 — v1 링크에는 이 구간이 없으므로 `null`(기본 배정)로 남는다.
+
+    한 칸이라도 어긋나면 **11명 전체를 버립니다.** 어긋난 자리만 기본 배정으로 메우면
+    "링크가 지정한 선발"과 "우리가 채운 선발"이 한 배열에 섞여, 그 배열로 계산한 확률이
+    누구의 전술도 아닌 값이 됩니다. 전부 살리거나 전부 기본으로 돌리거나 둘 중 하나입니다.
+  */
+  let lineup: number[] | null = null;
+  if (bytes.length >= LINEUP_OFFSET + SLOT_COUNT) {
+    const codes: number[] = [];
+    for (let slot = 0; slot < SLOT_COUNT; slot += 1) {
+      codes.push(bytes[LINEUP_OFFSET + slot] ?? NO_PLAYER);
+    }
+    // 센티넬은 "선발을 말하지 않는 링크"라 정상 입력이다 — repair가 아니다
+    if (!codes.includes(NO_PLAYER)) {
+      const unique = new Set(codes);
+      if (codes.every((code) => code < SQUAD_SIZE) && unique.size === SLOT_COUNT) {
+        lineup = codes;
+      } else {
+        // 범위 밖이거나 같은 선수가 두 자리에 선 상태 — 존재할 수 없는 스쿼드
+        repairs.add('lineup-dropped');
+      }
+    }
+  }
+
   return {
     ok: true,
-    state: { formationId, positions, sliders, opponentMatchId, interventionMinute },
+    state: { formationId, positions, sliders, opponentMatchId, interventionMinute, lineup },
     repairs: [...repairs],
   };
 }

@@ -208,6 +208,15 @@ export function ReplayBoard({
       sliders,
       opponentMatchId: matchId,
       interventionMinute: minute,
+      /*
+        선발을 **말하지 않는다** (F17)
+
+        개입 화면은 교체를 지원하지 않습니다. `matches.json`의 `sub` 이벤트에 IN/OUT 방향이
+        없어 그 분의 실제 라인업을 모르기 때문이고, 모르는 것을 링크에 적으면 없는 사실을
+        만드는 것이 됩니다. `null`은 수신 측에서 기본 배정으로 복원되므로 이 화면과 같은
+        11명이 뜹니다 — 좌표를 프리셋으로 싣는 것과 같은 판단입니다.
+      */
+      lineup: null,
     };
   }, [minute, formationId, sliders, matchId]);
 

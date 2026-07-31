@@ -40,6 +40,11 @@ const adjustBlockSchema = z.object({
   capRatio: z.number().positive(),
   positionChain: positionChainSchema,
   drawShiftClamp: z.tuple([z.number(), z.number()]),
+  // F17 스쿼드 능력 채널 (피처_정의서 §4.6) — span은 z의 분모라 0이면 안 된다
+  deltaSquadAtt: z.number(),
+  deltaSquadDef: z.number(),
+  squadAttSpan: z.number().positive(),
+  squadDefSpan: z.number().positive(),
 });
 
 const contextSchema = z.object({

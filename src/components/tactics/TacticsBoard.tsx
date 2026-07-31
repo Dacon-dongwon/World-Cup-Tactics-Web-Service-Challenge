@@ -4,15 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pitch } from '@/components/pitch/Pitch';
 import { PredictionDetails, PredictionDock } from '@/components/prediction/PredictionPanel';
 import { ShareSheet } from '@/components/share/ShareSheet';
+import { BenchPanel } from '@/components/tactics/BenchPanel';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
 import { SliderSheet } from '@/components/tactics/SliderSheet';
-import { formations, getFormation, koreaSquad } from '@/lib/data';
+import { formations, getFormation, getPlayer } from '@/lib/data';
+import {
+  defaultLineup,
+  lineupCodes,
+  resolveLineup,
+  squadAbilities,
+} from '@/lib/share/lineup';
 import type { ShareState } from '@/lib/share/state';
-import { adjust, placementZ, sliderZ } from '@/lib/tactics/adjust';
+import { adjust, placementZ, sliderZ, type SquadAbility } from '@/lib/tactics/adjust';
 import { adjustConstants, getMatchContext } from '@/lib/tactics/constants';
 import {
   applyKeyboardStep,
-  assignSquad,
   clampPosition,
   nearestSlot,
   resolveDrop,
@@ -29,7 +35,15 @@ import {
 import { createCommitScheduler } from '@/lib/tactics/scheduler';
 import { usePredictionStore } from '@/store/predictionStore';
 import { useTacticsStore } from '@/store/tacticsStore';
-import type { FormationId, MatchId, Position, SliderKey, Sliders } from '@/types/data';
+import type {
+  FormationId,
+  MatchId,
+  Player,
+  Position,
+  PositionRole,
+  SliderKey,
+  Sliders,
+} from '@/types/data';
 
 /** 프리셋 전환 애니메이션 시간 — DESIGN.md §5 토큰 스냅과 같은 값 */
 const TRANSITION_MS = 120;
@@ -41,6 +55,14 @@ interface DragState {
   current: Position;
   /** 잡은 지점과 토큰 중심의 차 — 토큰이 손가락 중심으로 튀지 않게 한다 */
   grabOffset: { dx: number; dy: number };
+}
+
+/** 커밋 한 건이 나르는 전술 전량 — 좌표·지시·선발 (F04 · F17) */
+interface CommitSnapshot {
+  positions: Position[];
+  sliders: Sliders;
+  abilities: SquadAbility[];
+  playerRoles: PositionRole[];
 }
 
 interface TacticsBoardProps {
@@ -83,10 +105,13 @@ export function TacticsBoard({
   if (!seeded.current) {
     seeded.current = true;
     if (initialTactics) {
+      // 링크의 선발 코드를 id로 옮긴다. v1 링크(`lineup: null`)는 기본 배정이 된다 (F17)
+      const linkSlots = getFormation(initialTactics.formationId).slots;
       useTacticsStore.getState().hydrate({
         formationId: initialTactics.formationId,
         positions: initialTactics.positions,
         sliders: initialTactics.sliders,
+        lineup: resolveLineup(initialTactics.lineup, linkSlots).map((player) => player.id),
       });
     }
   }
@@ -94,6 +119,8 @@ export function TacticsBoard({
   const formationId = useTacticsStore((state) => state.formationId);
   const positions = useTacticsStore((state) => state.positions);
   const sliders = useTacticsStore((state) => state.sliders);
+  const lineup = useTacticsStore((state) => state.lineup);
+  const substitute = useTacticsStore((state) => state.substitute);
   const selectedTokenIndex = useTacticsStore((state) => state.selectedTokenIndex);
   const setFormation = useTacticsStore((state) => state.setFormation);
   const movePlayer = useTacticsStore((state) => state.movePlayer);
@@ -136,7 +163,23 @@ export function TacticsBoard({
   const previewSamples = useRef<number[]>([]);
 
   const slots = useMemo(() => getFormation(formationId).slots, [formationId]);
-  const squad = useMemo(() => assignSquad(slots, koreaSquad), [slots]);
+
+  /**
+   * 선발 11명 — 스토어의 id 배열을 선수로 옮긴다 (F17)
+   *
+   * 예전에는 `assignSquad(slots, koreaSquad)`가 매번 자동 배정했습니다. 이제 그 배정은
+   * **초기값일 뿐**이고, 사용자가 교체하면 스토어가 정본입니다. id가 깨진 경우의 복구는
+   * 스토어(`sanitizeLineup`)와 여기(`getPlayer` 누락 시 기본 배정) 둘 다에서 막습니다.
+   */
+  const squad = useMemo(() => {
+    const players = lineup.map((id) => getPlayer(id));
+    if (players.some((player) => !player)) return defaultLineup(slots);
+    return players as ReturnType<typeof defaultLineup>;
+  }, [lineup, slots]);
+
+  /** 스쿼드 능력 채널의 기준선 — 이 배정에서 z=0이라 조정 계층이 항등이다 (FT-R3) */
+  const baselineAbilities = useMemo(() => squadAbilities(defaultLineup(slots)), [slots]);
+  const currentAbilities = useMemo(() => squadAbilities(squad), [squad]);
 
   /**
    * 렌더용 좌표 — 스토어 좌표 위에 드래그·키보드 draft를 덮는다
@@ -153,13 +196,18 @@ export function TacticsBoard({
   }, [positions, drag, keyboardDraft]);
 
   // --- 커밋 파이프라인 (F04-R2·R4) -------------------------------------------
-  const commitRef = useRef<((snapshot: { positions: Position[]; sliders: Sliders }) => void) | null>(
-    null,
-  );
+  /**
+   * 스냅샷에 **선발 정보까지** 싣는 이유 (F17)
+   *
+   * 교체 직후에는 아직 리렌더 전이라 `squad`를 닫아 둔 클로저가 옛 11명을 가리킵니다.
+   * 슬라이더가 `setSlider` 뒤에 새 값을 직접 넘기는 것과 같은 이유로, 능력치와 포지션도
+   * 호출자가 만들어 넘깁니다 — 한 프레임 늦은 확률은 "조작했는데 안 변했다"로 읽힙니다.
+   */
+  const commitRef = useRef<((snapshot: CommitSnapshot) => void) | null>(null);
 
   const scheduler = useMemo(
     () =>
-      createCommitScheduler<{ positions: Position[]; sliders: Sliders }>((snapshot, generation) => {
+      createCommitScheduler<CommitSnapshot>((snapshot, generation) => {
         const context = getMatchContext(opponentMatchId);
         const result = adjust(
           {
@@ -168,8 +216,10 @@ export function TacticsBoard({
             sliders: snapshot.sliders,
             positions: snapshot.positions,
             slotRoles: slots.map((slot) => slot.role),
-            playerRoles: squad.map((player) => player.position),
+            playerRoles: snapshot.playerRoles,
             presetSlots: slots,
+            squadProfiles: snapshot.abilities,
+            baselineSquadProfiles: baselineAbilities,
           },
           adjustConstants,
         );
@@ -183,7 +233,7 @@ export function TacticsBoard({
           generation,
         });
       }),
-    [opponentMatchId, slots, squad, setContext],
+    [opponentMatchId, slots, baselineAbilities, setContext],
   );
 
   useEffect(() => {
@@ -191,11 +241,24 @@ export function TacticsBoard({
     return () => scheduler.cancel();
   }, [scheduler]);
 
+  const playerRoles = useMemo(() => squad.map((player) => player.position), [squad]);
+
   const scheduleCommit = useCallback(
-    (nextPositions: Position[], nextSliders: Sliders) => {
-      commitRef.current?.({ positions: nextPositions, sliders: nextSliders });
+    (
+      nextPositions: Position[],
+      nextSliders: Sliders,
+      // 교체처럼 선발이 함께 바뀌는 조작만 이 둘을 직접 넘긴다
+      nextAbilities: SquadAbility[] = currentAbilities,
+      nextRoles: PositionRole[] = playerRoles,
+    ) => {
+      commitRef.current?.({
+        positions: nextPositions,
+        sliders: nextSliders,
+        abilities: nextAbilities,
+        playerRoles: nextRoles,
+      });
     },
-    [],
+    [currentAbilities, playerRoles],
   );
 
   // 첫 마운트에서 기본 상태의 컨텍스트를 한 번 만들어 둔다 — B5가 붙는 즉시
@@ -245,6 +308,38 @@ export function TacticsBoard({
     [setSlider, sliders, positions, scheduleCommit, measurePreview],
   );
 
+  /**
+   * 선발이 함께 바뀌는 조작의 커밋 (F17)
+   *
+   * 스토어를 갱신한 **직후** `getState()`로 최신 선발을 읽습니다. 리렌더를 기다리면 확률이
+   * 한 프레임 늦고, 클로저에 잡힌 옛 `squad`를 쓰면 교체 전 값으로 계산됩니다.
+   */
+  const commitWithStoreLineup = useCallback(
+    (nextPositions: Position[], nextSliders: Sliders) => {
+      const players = useTacticsStore.getState().lineup.map((id) => getPlayer(id));
+      if (players.some((player) => !player)) {
+        scheduleCommit(nextPositions, nextSliders);
+        return;
+      }
+      const list = players as Player[];
+      scheduleCommit(
+        nextPositions,
+        nextSliders,
+        squadAbilities(list),
+        list.map((player) => player.position),
+      );
+    },
+    [scheduleCommit],
+  );
+
+  const handleSubstitute = useCallback(
+    (slotIndex: number, playerId: string) => {
+      substitute(slotIndex, playerId);
+      commitWithStoreLineup(positions, sliders);
+    },
+    [substitute, commitWithStoreLineup, positions, sliders],
+  );
+
   const cancelDrag = useCallback(() => {
     dragRef.current = null;
     setDrag(null);
@@ -266,9 +361,10 @@ export function TacticsBoard({
       transitionTimer.current = setTimeout(() => setIsTransitioning(false), TRANSITION_MS);
 
       const nextPositions = getFormation(id).slots.map((slot) => ({ x: slot.x, y: slot.y }));
-      scheduleCommit(nextPositions, sliders);
+      // 포메이션이 바뀌면 스토어가 같은 11명을 새 역할에 다시 세운다 — 그 결과로 커밋한다
+      commitWithStoreLineup(nextPositions, sliders);
     },
-    [formationId, setFormation, sliders, scheduleCommit, cancelDrag],
+    [formationId, setFormation, sliders, commitWithStoreLineup, cancelDrag],
   );
 
   useEffect(
@@ -533,8 +629,10 @@ export function TacticsBoard({
       opponentMatchId,
       // S1은 리플레이 개입이 아니다 — 카드는 "자유 전술" 배지를 단다 (F16-R4)
       interventionMinute: null,
+      // F17 — 받은 사람이 같은 11명을 본다. 기본 배정이어도 명시해 두는 편이 안전하다
+      lineup: lineupCodes(squad),
     }),
-    [formationId, positions, sliders, opponentMatchId],
+    [formationId, positions, sliders, opponentMatchId, squad],
   );
 
   return (
@@ -604,6 +702,12 @@ export function TacticsBoard({
           />
           <div className="mt-4">
             <SliderSheet sliders={sliders} onChange={handleSliderChange} />
+          </div>
+
+          {/* F17 — 벤치는 상시 노출한다. 모드 뒤에 숨기면 "벤치 15명이 화면에 없다"는
+              원래 문제가 형태만 바꿔 남는다 (P22) */}
+          <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--color-line)' }}>
+            <BenchPanel lineup={squad} slots={slots} onSubstitute={handleSubstitute} />
           </div>
         </section>
 
