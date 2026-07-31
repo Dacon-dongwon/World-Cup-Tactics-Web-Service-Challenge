@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D-2e S3 공유 (F13~F16) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>D-2e S3 공유 (F13~F16) — 기능 16종 전부 구현 완료</h1>
+  <div class="meta">
+    📅 <b>2026-07-30 (KST)</b> · 🌿 브랜치 <b>feature/worldcup/s3-share</b> · F13·F14·F15·F16 <b>완료</b> · <b>F01~F16 16종 전부 구현</b> · 동결 팔레트 값 변경 <b>0건</b>
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>✅ 계정 정지 해소 — 원격 복귀 + 새 프로덕션 도메인</h2>
+    <table>
+      <tr><th>항목</th><th>07-28 (정지 중)</th><th>07-30 (해소)</th></tr>
+      <tr><td>원격</td><td><code>mygithub05253</code> 정지 → 푸시 불가</td><td><code>Dacon-dongwon/World-Cup-Tactics-Web-Service-Challenge</code> · <code>gh auth status</code> 정상(<code>dev-dongwon05253</code>)</td></tr>
+      <tr><td>배포 도메인</td><td><code>...-chall.vercel.app</code> (<code>c24951c</code>에서 멈춤)</td><td><b><code>...-chall-sepia.vercel.app</code></b> — 사용자가 재배포</td></tr>
+      <tr><td><code>/replay</code> 실측</td><td><b>404</b></td><td><b>200</b> (<code>/</code>·<code>/replay</code>·<code>/replay/cze</code> 전부)</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-done">복귀</span><div><b>R1(PR 플로우) 재개 — 단 머지는 소유자가 직접</b><div class="sub">에이전트 범위는 <code>push</code> + <code>gh pr create</code>까지. <code>gh pr merge</code>는 <code>--auto</code>·<code>--admin</code>·<code>--squash</code> 포함 전부 금지(CLAUDE.md §0 2026-07-28 정책 유지)</div></div></li>
+      <li><span class="tag t-blocked">위험</span><div><b>제출 URL이 어느 도메인인지 확인 필요</b><div class="sub">구 도메인은 <b>여전히 살아 있지만 화면이 <code>c24951c</code> 시점</b>입니다(<code>/replay</code> 404 실측). 제출한 URL이 구 도메인이면 심사자는 리플레이·공유가 없는 화면을 봅니다 → 구 프로젝트를 현행 저장소에 재연결하거나 운영진에 URL 정정 요청. <b>8/3 10:00 전 확정 필요</b></div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧩 F13 — URL은 결과가 아니라 상태를 싣는다</h2>
+    <p class="sub">
+      P17이 길이를 이미 "안전선 2,000자의 1/13"로 확정했으므로 포맷의 목적은 길이가 아니라
+      <b>검증</b>입니다. <code>v1.&lt;base64url&gt;</code> <b>고정 29바이트</b> — 포메이션 1B · 좌표 11쌍 22B(0~100 양자화)
+      · 슬라이더 4B · 상대 경기 1B · 개입 분 1B(255 = 자유 전술). 인코딩 <b>39자</b>, 전체 URL 약 100자.
+    </p>
+    <ul>
+      <li><span class="tag t-done">설계</span><div><b>길이가 곧 스키마</b><div class="sub">고정 길이라 "필드가 하나 더 있는 입력"이 존재할 수 없습니다 — F13 §8의 "화이트리스트 스키마 검증만"이 별도 코드 없이 성립합니다</div></div></li>
+      <li><span class="tag t-done">설계</span><div><b>코드표는 데이터가 아니라 프로토콜</b><div class="sub"><code>FORMATION_CODES</code>·<code>MATCH_CODES</code>는 <code>formations.json</code> 순서를 쓰지 않습니다. 데이터 정렬이 바뀌면 <b>이미 발행된 링크가 전부 다른 포메이션으로 복원</b>되기 때문입니다</div></div></li>
+      <li><span class="tag t-done">설계</span><div><b>base64url을 직접 구현</b><div class="sub"><code>Buffer</code>(Node)도 <code>btoa</code>(브라우저)도 쓰지 않습니다 — 코덱이 브라우저·Node·이미지 렌더 셋에서 도는데 분기하면 한쪽만 테스트됩니다. 테스트는 <b>Node <code>Buffer</code>(독립 구현)</b>로 대조합니다</div></div></li>
+      <li><span class="tag t-done">R3·R4</span><div><b>못 읽는 링크는 화면에 남지 않는다</b><div class="sub"><code>/t/&lt;깨진값&gt;</code> → <code>/?link=unreadable</code> 리다이렉트 + S1 상단 <code>role="status"</code> 배너. 명세는 "토스트"지만 <b>토스트는 JS로 띄웁니다</b> — 링크가 깨졌다고 알려야 할 상황에서 JS까지 죽으면 안내가 통째로 사라집니다. 리다이렉트는 <b>주소창의 깨진 링크도 함께 치웁니다</b></div></div></li>
+      <li><span class="tag t-done">R5·R6</span><div><b>부분 손상은 잘라서 살린다</b><div class="sub">좌표·슬라이더 &gt;100 → 경계값 클램프 · 개입 분 &gt;90 → 90 · 코드표 밖 경기 → <b>리플레이 컨텍스트만 버리고 전술은 복원</b>. 어느 쪽이든 <code>repairs</code>로 호출자에게 알려 S3가 "일부 값을 맞춰 복원했습니다"를 띄웁니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⚠️ F14 — 서버는 이 서비스의 확률을 만들 수 없다</h2>
+    <p class="sub">
+      F14 §3은 "F16 카드의 시각 요소를 서버 렌더로 재현"이라 적혀 있고 F16의 요소 ③은 확률 밴드입니다.
+      그런데 확률은 <b>수신자 브라우저의 ONNX 추론으로만</b> 나옵니다(ADR-001·P4).
+    </p>
+    <table>
+      <tr><th>서버가 숫자를 만드는 길</th><th>왜 막혔는가</th></tr>
+      <tr><td>① URL에 확률을 실어 그린다</td><td>"URL은 계산 결과가 아니라 상태를 인코딩"(P8·F13)을 뒤집고, <b>URL을 고쳐 아무 숫자나 찍을 수 있다</b></td></tr>
+      <tr><td>② JS 폴백으로 근사한다</td><td>화면이 스스로 "간이 추정"이라 고지하는 <b>다른 산식</b> — 미리보기 62%와 열어 본 화면 58%가 갈라진다</td></tr>
+      <tr><td>③ 서버에서 ONNX를 돌린다</td><td>공유 경로에 서버 추론을 들이는 것 = ADR-001 자체를 뒤집음</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-done">결정</span><div><b>카드에서 숫자를 뺀다</b><div class="sub">대신 URL로 결정되는 것 전부(미니맵·포메이션·지시 4종·경기 식별자·모드 배지)를 싣고 <b>"승·무·패 확률은 링크를 열면 그 브라우저에서 계산됩니다"</b>를 카드에 적습니다. P20·P21·F11이 세 번 적용한 <b>"없는 데이터를 그리지 않는다"</b>와 같은 처리이고, 열어 보게 만드는 이유가 되므로 공유 동기와도 어긋나지 않습니다</div></div></li>
+      <li><span class="tag t-done">발견</span><div><b>satori는 WOFF2를 읽지 못한다</b><div class="sub">화면용 <code>RFSans-*.subset.woff2</code>를 넘기면 파싱 실패로 <b>모든 카드가 폴백</b>이 됩니다. KS X 1001 전체(2,350자)를 OTF로 풀면 400KB를 넘으므로, <b>OG 문자열에 실제로 쓰이는 182자만</b> OTF로 뽑았습니다(<code>dev/fonts/subset_og.py</code> · 각 25KB). 문자 목록은 <b>문장 통째로</b> 적습니다 — 글자를 손으로 추리면 빠진 한 글자가 두부(□)로 나가고 실물 PNG를 열기 전엔 발견되지 않습니다</div></div></li>
+      <li><span class="tag t-done">R4</span><div><b>폴백이 렌더링을 필요로 하면 폴백이 아니다</b><div class="sub">커밋된 <code>public/og-fallback.png</code>(26KB)로 확정. 생성기는 <code>dev/og/build_fallback.mjs</code>이고 <b>빌드 파이프라인에 넣지 않습니다</b> — 서버 렌더가 죽는 환경에서 빌드까지 같은 함정에 빠집니다</div></div></li>
+      <li><span class="tag t-done">발견</span><div><b>satori는 넘친 자식을 조용히 자른다</b><div class="sub">첫 규격(미니맵 224×336 · 여백 56)은 합계 <b>668px</b>로 630px을 넘어 <b>피치 아래쪽과 GK 토큰이 잘렸습니다</b>. 실물 PNG를 렌더해서 봐야만 드러납니다 → 196×294 · 여백 48로 재계산하고 토큰은 상자 안으로 클램프</div></div></li>
+      <li><span class="tag t-done">가드</span><div><b>팔레트 복사본이 조용히 낡지 않게</b><div class="sub">satori는 스타일시트를 못 읽어 다크 토큰 14종을 상수로 복사합니다(<code>og-theme.ts</code>). 차이는 <b>카카오 미리보기를 열어 보기 전엔 안 보이므로</b> <code>tests/og-palette.test.ts</code>가 <code>globals.css</code> 원본과 대조합니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔀 F15 — 만들 수 없는 상태를 테스트로 밟는다</h2>
+    <p class="sub">
+      3계층이 갈라지는 조건(Firefox 데스크톱 미지원 · 시트 취소 · 클립보드 권한 거부)은
+      <b>개발 기기에서 재현하기 가장 어려운 상태</b>입니다. 능력을 인자로 받게 만들어
+      <code>tests/share.test.ts</code>가 세 경로를 전부 통과합니다.
+    </p>
+    <ul>
+      <li><span class="tag t-done">R5</span><div><b>취소는 폴백하지 않는다</b><div class="sub"><code>AbortError</code>는 사용자가 그만두겠다고 한 것 — 클립보드 복사로 바꿔치기하면 의도를 뒤집습니다. 토스트도 띄우지 않고 조용히 원상태로 돌아갑니다</div></div></li>
+      <li><span class="tag t-done">R2</span><div><b>이모지 그리드에 스코어가 새지 않는다</b><div class="sub">화면 배열과 <b>같은 <code>allocate100</code> 정수</b>를 10×10으로 옮깁니다(따로 반올림하지 않는 것이 보장의 전부). 테스트가 세 경기의 확정 스코어 문자열이 <b>어디에도 없음</b>을 검사 — 형태(정규식)가 아니라 사실 목록으로 막습니다(<code>4-3-3</code>과 <code>2-1</code>은 형태가 같습니다)</div></div></li>
+      <li><span class="tag t-done">R6</span><div><b>브라우저 실측에서 실제로 3계층 끝까지 내려갔다</b><div class="sub">프리뷰 브라우저는 <code>navigator.share</code> 부재 + 클립보드 권한 거부 상태라 <b>수동 복사 계층이 실제로 열렸습니다</b> — 토스트 "클립보드를 쓸 수 없어 아래에 펼쳤습니다" + 전문이 담긴 <code>textarea</code></div></div></li>
+      <li><span class="tag t-done">R5(F16)</span><div><b>결과 도착 시 대신 눌러 주지 않는다</b><div class="sub">도착 순간 자동 호출은 <b>제스처 컨텍스트가 이미 끊겨</b> <code>navigator.share</code>가 거부됩니다(transient activation, P17 Q3). "지연"을 <b>버튼 잠금 + 카드에 계산 중 표시</b>로 구현 — 막으려던 것(미완성 카드 공유)은 그대로 막힙니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🃏 F16 — 식별자와 배지를 병기한 이유</h2>
+    <ul>
+      <li><span class="tag t-done">R2·R4</span><div><b>"자유 전술이면 식별자 자리에 배지"를 병기로 바꿈</b><div class="sub">S1의 자유 전술도 확률은 <b>특정 상대 기준으로 계산됩니다</b>. 식별자를 배지로 갈아 끼우면 그 카드는 "무엇을 상대로 62%인지" 말하지 않게 되고, R2가 지키려던 비교 가능성("같은 멕시코전, 다른 전술")이 자유 전술 카드에서만 사라집니다. R4가 막으려던 <b>빈 영역</b>은 배지가 그대로 막습니다</div></div></li>
+      <li><span class="tag t-done">설계</span><div><b>카드 모델에서 확률을 뺐다</b><div class="sub">확률을 모델에 넣으면 "확률이 없으면 카드도 없다"가 되어 <b>S3가 재추론 동안 빈 화면</b>이 됩니다(화면흐름 — 빈 상태는 설계상 부재). 분리하니 카드는 첫 페인트부터 그려지고 <b>밴드 자리만</b> "곧 표시됩니다"로 남습니다</div></div></li>
+      <li><span class="tag t-done">R6</span><div><b>경계는 카드에만 걸린다</b><div class="sub">공유 버튼까지 감싸면 카드 하나가 죽을 때 공유 경로도 죽어 <b>R6이 요구한 강등이 일어나지 않습니다</b>. 버튼을 바깥에 두면 강등이 별도 분기 없이 구조로 일어납니다</div></div></li>
+      <li><span class="tag t-done">설계</span><div><b>미니맵을 <code>Pitch</code>로 재사용하지 않음</b><div class="sub"><code>Pitch</code>는 포인터 핸들러 8개가 필수이고 토큰이 44px <code>&lt;button&gt;</code>이라, 카드에 넣으면 "누를 수 있어 보이는데 아무 일도 없는" 요소가 11개 생깁니다. 좌표계(<code>x</code>, <code>1-y</code>)와 포지션 4색은 그대로 써서 <b>같은 배치로 읽히게</b>만 합니다</div></div></li>
+      <li><span class="tag t-done">정합</span><div><b>카드 확률의 기준은 경기 전체</b><div class="sub">S2b 비교 패널의 대표 숫자는 개입 분 <b>조건부</b> 확률이지만, 링크를 받은 사람은 전술을 <b>다시 추론</b>하므로(F13-R2) 재현되는 값은 경기 전체 확률뿐입니다. 조건부를 실으면 보낸 사람과 받은 사람의 화면이 갈라지므로 기준을 문장으로 적었습니다</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔬 검증</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td><code>npm test</code></td><td><b>197건 통과</b> (154 → 197, 공유 43건 신설)</td></tr>
+      <tr><td><code>npm run typecheck</code> · <code>lint</code></td><td>오류 0 · 경고 0</td></tr>
+      <tr><td><code>npm run gate</code></td><td>G1·G2·G3 <b>3종 전부 통과</b></td></tr>
+      <tr><td><code>npm run build</code></td><td>통과 — <code>/t/[state]</code> <b>1 kB</b> · OG 라우트 2종 127 B</td></tr>
+      <tr><td>S3 왕복 실측</td><td><code>/t/v1.AzIG…</code> → 배지 <b>63′ 개입</b> · 멕시코전 조별리그 2차전 · 3-5-2 · 슬라이더 <b>72/34/50/91</b> 그대로 · 재추론 <b>승 10 · 무 28 · 패 62</b></td></tr>
+      <tr><td>F08-R6 이어받기</td><td><code>/?s=…</code> → h1 "같은 <b>멕시코</b>전" · 3-5-2 활성 · 슬라이더 4종 일치 · <b>콘솔 오류 0</b>(하이드레이션 불일치 없음)</td></tr>
+      <tr><td>F13-R3</td><td><code>/t/v1.BROKEN</code> → <code>/?link=unreadable</code> + 배너 노출</td></tr>
+      <tr><td>OG 엔드포인트 3종</td><td>상태 카드 200 <code>image/png</code> 45.4KB · 루트 200 26.4KB · <b>변조 state 200</b>(브랜드 카드) — 깨진 미리보기 0건</td></tr>
+      <tr><td>반응형</td><td>375px 가로 스크롤 <b>0</b> · 카드 309px · CTA 48px 터치 타겟 · 라이트/다크 CTA 대비 양쪽 통과</td></tr>
+    </table>
+    <ul>
+      <li><span class="tag t-progress">한계</span><div><b>스크린샷 불가 — DOM·computed style 측정으로 대체</b><div class="sub">프리뷰 브라우저 창이 표시되지 않아 화면 캡처가 타임아웃했습니다. 화면 검증은 전부 <b>DOM 조회·<code>getComputedStyle</code>·<code>getBoundingClientRect</code></b>로 했고, OG 카드만은 실제 PNG를 받아 <b>이미지로 확인</b>했습니다</div></div></li>
+      <li><span class="tag t-progress">미실측</span><div><b>실기기 Web Share·카카오 미리보기</b><div class="sub">프리뷰 브라우저에 <code>navigator.share</code>가 없어 <b>계층 ②는 단위 테스트로만</b> 검증됐습니다. iOS/Android 공유 시트와 카톡 스크랩은 <b>배포 후 실기기 QA</b> 항목(P17이 이미 구현 블록으로 이관해 둔 잔여)</div></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>➡️ 다음</h2>
+    <ul>
+      <li><span class="tag t-blocked">확인</span><div><b>제출 URL이 구 도메인인지 확인</b><div class="sub">구 도메인은 살아 있지만 <code>c24951c</code> 화면입니다. 8/3 10:00 전 확정 — <a href="../../../docs/배포.md">docs/배포.md §5.7</a></div></div></li>
+      <li><span class="tag t-todo">TODO</span><div><b>PR 머지 후 배포 확인</b><div class="sub"><code>/t/&lt;state&gt;</code>가 배포에서 200이 되는지, OG 카드가 실제 도메인에서 뜨는지</div></div></li>
+      <li><span class="tag t-blocked">TODO</span><div><b>G1 대조 목록 복구</b><div class="sub"><code>data/gate/real-names.txt</code>가 이 머신에 없습니다 — 8/2 최종 커밋 전 복구해야 G1이 의미를 갖습니다</div></div></li>
+      <li><span class="tag t-todo">TODO</span><div><b>B8 — 실기기 QA · 시연 영상 · 문서 v1.1 일괄 버전업</b><div class="sub">기능 16종이 전부 끝났으므로 남은 것은 품질·산출물입니다</div></div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 월드컵 전술 웹서비스 챌린지 · 마감 2026-08-03 10:00 KST</footer>
+</div>
+</body>
+</html>

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pitch } from '@/components/pitch/Pitch';
 import { PredictionDetails, PredictionDock } from '@/components/prediction/PredictionPanel';
+import { ShareSheet } from '@/components/share/ShareSheet';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
 import { SliderSheet } from '@/components/tactics/SliderSheet';
 import { formations, getFormation, koreaSquad } from '@/lib/data';
+import type { ShareState } from '@/lib/share/state';
 import { adjust, placementZ, sliderZ } from '@/lib/tactics/adjust';
 import { adjustConstants, getMatchContext } from '@/lib/tactics/constants';
 import {
@@ -44,6 +46,8 @@ interface DragState {
 interface TacticsBoardProps {
   opponentMatchId: MatchId;
   opponentName: string;
+  /** 공유 링크(`/?s=`)로 들어온 전술. 없으면 기본 상태로 시작한다 (F08-R6) */
+  initialTactics?: ShareState | null;
 }
 
 /**
@@ -60,7 +64,33 @@ interface TacticsBoardProps {
  * `defaults.json`에서 결정론적으로 나오므로 서버 HTML과 클라이언트 첫 렌더가 같고,
  * JS가 죽어도 그 HTML(피치·토큰·슬라이더·확률)이 화면에 남습니다 (F08-R5).
  */
-export function TacticsBoard({ opponentMatchId, opponentName }: TacticsBoardProps) {
+export function TacticsBoard({
+  opponentMatchId,
+  opponentName,
+  initialTactics = null,
+}: TacticsBoardProps) {
+  /**
+   * 공유 상태 주입 — **렌더 중에 한 번**, `useEffect`가 아니다 (F08-R6)
+   *
+   * 효과로 미루면 기본 전술이 한 프레임 그려졌다가 공유 전술로 튑니다. 무엇보다 서버가
+   * 그린 HTML이 기본 전술이라 **첫 페인트가 링크와 다른 화면**이 됩니다 — 공유 링크의
+   * 요점이 "받은 사람이 같은 전술을 본다"인데 그것이 깨집니다.
+   *
+   * 렌더 중 주입은 서버·클라이언트가 같은 입력(`initialTactics`)으로 같은 결과를 내므로
+   * 하이드레이션도 어긋나지 않습니다. `useRef` 가드가 "한 번"을 보장합니다.
+   */
+  const seeded = useRef(false);
+  if (!seeded.current) {
+    seeded.current = true;
+    if (initialTactics) {
+      useTacticsStore.getState().hydrate({
+        formationId: initialTactics.formationId,
+        positions: initialTactics.positions,
+        sliders: initialTactics.sliders,
+      });
+    }
+  }
+
   const formationId = useTacticsStore((state) => state.formationId);
   const positions = useTacticsStore((state) => state.positions);
   const sliders = useTacticsStore((state) => state.sliders);
@@ -488,6 +518,25 @@ export function TacticsBoard({ opponentMatchId, opponentName }: TacticsBoardProp
 
   const selectedPlayer = selectedTokenIndex === null ? null : squad[selectedTokenIndex];
 
+  /**
+   * 공유 대상 상태 (F13 인코딩 입력)
+   *
+   * 드래그 중의 `renderPositions`가 아니라 **커밋된 `positions`** 를 씁니다 — 확률은
+   * 커밋된 배치로 계산된 값이므로, 손에 들고 있는 중간 좌표를 실으면 링크의 배치와 링크의
+   * 확률이 서로 다른 전술을 가리키게 됩니다.
+   */
+  const shareState: ShareState = useMemo(
+    () => ({
+      formationId,
+      positions,
+      sliders,
+      opponentMatchId,
+      // S1은 리플레이 개입이 아니다 — 카드는 "자유 전술" 배지를 단다 (F16-R4)
+      interventionMinute: null,
+    }),
+    [formationId, positions, sliders, opponentMatchId],
+  );
+
   return (
     /*
       데스크톱 골격이 "피치 좌 · 패널 우"에서 "피치 위 · 전술 바 아래"로 바뀌었습니다.
@@ -568,6 +617,10 @@ export function TacticsBoard({ opponentMatchId, opponentName }: TacticsBoardProp
         <div className="contents lg:block lg:w-[380px] lg:shrink-0">
           <div className="control-group">
             <PredictionDetails />
+          </div>
+
+          <div className="control-group">
+            <ShareSheet state={shareState} />
           </div>
 
           <PredictionDock opponentName={opponentName} />

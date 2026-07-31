@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { allocate100 } from '@/lib/prediction/allocate';
 import { WilsonBandRow } from '@/components/prediction/WilsonBandRow';
 import { WinProbChart, type ChartScenario } from '@/components/replay/WinProbChart';
+import { ShareSheet } from '@/components/share/ShareSheet';
 import { FormationPicker } from '@/components/tactics/FormationPicker';
 import { SliderSheet } from '@/components/tactics/SliderSheet';
 import { defaults, formations, getFormation, koreaSquad } from '@/lib/data';
@@ -15,6 +16,7 @@ import { assignSquad } from '@/lib/tactics/geometry';
 import { OUTCOME_LABEL, formatActors, type Outcome, type TimelineEntry } from '@/lib/replay';
 import { buildScenarioTimeline } from '@/lib/winprob';
 import { usePredictionStore } from '@/store/predictionStore';
+import type { ShareState } from '@/lib/share/state';
 import type { FormationId, MatchId, Sliders, WinProbPoint } from '@/types/data';
 
 interface ReplayBoardProps {
@@ -191,6 +193,24 @@ export function ReplayBoard({
    * 같은 기준이라야 나란히 놓는 것이 의미가 있습니다. 경기 전체 확률은 **밴드가 실제로
    * 설명하는 대상**이므로 그 아래에 자기 이름을 달고 남습니다.
    */
+  /**
+   * 공유 대상 상태 (F13 인코딩 입력 · F16 카드)
+   *
+   * 개입 화면의 배치는 **프리셋 그대로**입니다 — 분 단위 실제 라인업 데이터가 없어 개입
+   * 대상에서 뺐기 때문입니다(이 파일 상단 주석). 그래서 좌표도 프리셋을 싣습니다. 링크를
+   * 받은 사람이 복원하는 것도 같은 프리셋이라 화면이 어긋나지 않습니다.
+   */
+  const shareState: ShareState | null = useMemo(() => {
+    if (minute === null) return null;
+    return {
+      formationId,
+      positions: getFormation(formationId).slots.map((slot) => ({ x: slot.x, y: slot.y })),
+      sliders,
+      opponentMatchId: matchId,
+      interventionMinute: minute,
+    };
+  }, [minute, formationId, sliders, matchId]);
+
   const fullMatchCounts = p ? allocate100(p) : null;
   const scenarioCounts = scenario?.timeline[0] ? allocate100(scenario.timeline[0]) : null;
   const actualCounts = actualAt ? allocate100(actualAt) : null;
@@ -323,6 +343,11 @@ export function ReplayBoard({
             일어난 일은 왼쪽 하나뿐이고, 오른쪽은 같은 지점에서 다른 지시를 골랐을 때의
             분포입니다. 시나리오는 개입 이후의 실제 득점을 반영하지 않습니다.
           </p>
+
+          {/* 전술을 바꾸기 전에는 공유하지 않는다 — 그 전의 `p`는 기본 상대(체코) 기준
+              사전 계산값이라, 다른 경기의 개입 화면에서 공유하면 카드의 숫자가 이 화면이
+              말하는 것과 달라집니다 (U2-6 "비교 결과 공유"의 전제) */}
+          {touched && shareState ? <ShareSheet state={shareState} /> : null}
         </section>
       ) : null}
     </>

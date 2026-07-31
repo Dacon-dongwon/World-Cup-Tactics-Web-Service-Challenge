@@ -2,7 +2,23 @@ import type { Metadata, Viewport } from 'next';
 import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar';
 import './globals.css';
 
+/**
+ * OG 이미지 URL의 기준 오리진 (F14)
+ *
+ * `og:image`는 **절대 URL이어야** 스크래퍼가 가져갑니다. 기준이 없으면 Next가 개발
+ * 서버에서 `localhost:3000`을 박아 넣고, 그 링크를 카톡에 붙이면 미리보기가 빕니다.
+ *
+ * 우선순위: 명시 환경변수 → Vercel이 주는 배포 호스트(프리뷰) → 프로덕션 도메인.
+ * 프로덕션 도메인을 코드에 적어 두는 이유는 **제출한 URL이기 때문**입니다 — 환경변수가
+ * 빠진 채 배포돼도 심사자가 여는 주소의 미리보기는 살아 있어야 합니다.
+ */
+const SITE_ORIGIN =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ??
+  'https://world-cup-tactics-web-service-chall-sepia.vercel.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
   title: 'RE:FORMATION — 같은 경기, 다른 전술',
   description:
     '2026 월드컵 한국 대표팀의 세 경기를 전술로 다시 짜 보는 비공식 팬 프로젝트. 예측은 브라우저 안에서만 계산됩니다.',

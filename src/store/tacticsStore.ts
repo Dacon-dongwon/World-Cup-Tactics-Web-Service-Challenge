@@ -24,6 +24,8 @@ interface TacticsState {
   movePlayer: (index: number, position: Position) => void;
   setSlider: (key: SliderKey, value: number) => void;
   selectToken: (index: number | null) => void;
+  /** 공유 링크에서 받은 전술로 갈아 끼운다 (F08-R6 · F13-R2) */
+  hydrate: (snapshot: { formationId: FormationId; positions: Position[]; sliders: Sliders }) => void;
   reset: () => void;
 }
 
@@ -68,6 +70,36 @@ export const useTacticsStore = create<TacticsState>()((set) => ({
     })),
 
   selectToken: (index) => set({ selectedTokenIndex: index }),
+
+  /**
+   * 공유 링크 상태 이어받기 (F08-R6)
+   *
+   * 좌표를 여기서 한 번 더 자르는 이유: `decodeShareState`가 이미 클램프하지만(F13-R5),
+   * 이 액션은 코덱 말고 다른 곳에서도 불릴 수 있고 **스토어의 불변식은 스토어가 지키는
+   * 것**이 `movePlayer`와 같은 규칙이기 때문입니다. 슬롯 수가 모자란 입력은 프리셋 좌표로
+   * 채워 11명이 깨지지 않게 합니다.
+   */
+  hydrate: ({ formationId, positions, sliders }) => {
+    const preset = positionsOf(formationId);
+    set({
+      formationId,
+      positions: preset.map((fallback, index) => {
+        const given = positions[index];
+        if (!given) return fallback;
+        return {
+          x: Math.min(1, Math.max(0, given.x)),
+          y: Math.min(1, Math.max(0, given.y)),
+        };
+      }),
+      sliders: {
+        lineHeight: Math.min(100, Math.max(0, Math.round(sliders.lineHeight))),
+        pressing: Math.min(100, Math.max(0, Math.round(sliders.pressing))),
+        width: Math.min(100, Math.max(0, Math.round(sliders.width))),
+        tempo: Math.min(100, Math.max(0, Math.round(sliders.tempo))),
+      },
+      selectedTokenIndex: null,
+    });
+  },
 
   reset: () => set({ ...initialState, positions: positionsOf(defaults.formationId) }),
 }));

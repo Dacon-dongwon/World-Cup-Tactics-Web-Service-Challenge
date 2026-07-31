@@ -1245,6 +1245,235 @@
     font-variant-numeric: tabular-nums;
     color: var(--color-text-4);
   }
+
+  /* ---------------------------------------------------------------------------
+   * S3 공유 — 카드(F16) · 실행(F15) · 수신 랜딩(F13)
+   * ------------------------------------------------------------------------- */
+
+  /*
+    카드는 **레이아웃이 고정**입니다 (F16 §4 "같은 경기 카드끼리 비교 가능하도록 변형 금지").
+    폭을 내용에 따라 늘리지 않고 상한을 두는 것이 그 규칙의 구현입니다 — 두 사람이 만든
+    카드가 나란히 놓였을 때 크기가 다르면 비교가 아니라 대조가 됩니다.
+  */
+  .share-card {
+    max-width: 420px;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+  }
+
+  .share-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .share-card__wordmark {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .share-card__badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface-raised);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-2);
+    white-space: nowrap;
+  }
+
+  .share-card__match {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .share-card__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+
+  .share-card__map {
+    width: 96px;
+    flex-shrink: 0;
+  }
+
+  .share-card__tactics {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .share-card__formation {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .share-card__sliders {
+    margin-top: 8px;
+    display: grid;
+    gap: 3px;
+  }
+
+  .share-card__sliders > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .share-card__sliders dt {
+    color: var(--color-text-3);
+  }
+
+  .share-card__sliders dd {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .share-card__foot {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--color-text-4);
+  }
+
+  .share__open {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .share__panel {
+    margin-top: 12px;
+  }
+
+  .share__basis,
+  .share__note {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--color-text-3);
+  }
+
+  .share__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .share__primary,
+  .share__secondary {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* 주 동작만 강조색 면을 갖습니다. 둘 다 채우면 어느 쪽이 기본인지 사라집니다 */
+  .share__primary {
+    border: 1px solid var(--color-accent);
+    background-color: var(--color-accent);
+    /* 강조색은 라이트에서 진한 남색, 다크에서 밝은 하늘색이라 글자색이 반대로 간다 */
+    color: var(--color-bg);
+  }
+
+  .share__secondary {
+    border: 1px solid var(--color-line);
+    color: var(--color-text);
+  }
+
+  .share__primary:disabled,
+  .share__secondary:disabled {
+    border-color: var(--color-line);
+    background-color: transparent;
+    color: var(--color-disabled);
+    cursor: default;
+  }
+
+  /* F15-R6 — 클립보드가 막혔을 때의 마지막 계층. 선택 가능한 실물 텍스트다 */
+  .share__manual {
+    margin-top: 12px;
+  }
+
+  .share__manual label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: var(--color-text-2);
+  }
+
+  .share__manual textarea {
+    width: 100%;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface-raised);
+    font-size: 13px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+
+  /*
+    토스트가 자리를 갖고 있다가 문구만 채워지는 이유: 나타날 때 레이아웃이 밀리면
+    바로 아래 버튼을 다시 누르려는 손가락이 빗나갑니다. 높이는 항상 있고 색만 바뀝니다.
+  */
+  .share__toast {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--color-text-2);
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+
+  .share__toast[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .link-notice {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--color-warn);
+    background-color: var(--color-surface);
+    font-size: 14px;
+    color: var(--color-text-2);
+  }
+
+  .landing-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 20px;
+    max-width: 420px;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: 1px solid var(--color-accent);
+    background-color: var(--color-accent);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-bg);
+  }
 }
 
 /* 자동 애니메이션을 전부 끈다. HOPs는 정지 프레임 + 수동 넘김으로 강등된다
