@@ -27,6 +27,8 @@ interface WinProbChartProps {
   opponentName: string;
   /** F11 개입 시나리오. `null`이면 실제 라인만 그린다 */
   scenario?: ChartScenario | null;
+  /** F22 재생 헤드. `null`이면 그리지 않는다 (재생 전 초기 상태) */
+  playheadMinute?: number | null;
 }
 
 function x(minute: number): number {
@@ -77,12 +79,17 @@ function describe(timeline: WinProbPoint[], goals: WinProbChartProps['goals'], o
  * 그리면 무승부가 사라집니다. → **계열 전환**으로 풀되, D-1이 확률 배열에 세운 결과 탭
  * 규약을 그대로 확장합니다. 덕분에 "한 화면에 결과색 하나"도 유지됩니다.
  *
- * ## 클라이언트 JS가 0인 이유
+ * ## 계열 전환에 클라이언트 JS가 0인 이유 — F22가 붙어도 그대로다
  *
  * 탭 상태가 라디오 버튼 + CSS `:has()`입니다. `useState`를 쓰면 91점 × 3결과 배열이
  * RSC 페이로드에 직렬화되고 하이드레이션 비용이 붙는데, **이 화면에 필요한 상호작용은
  * 계열 전환 하나뿐**입니다. 라디오는 화살표 키 이동·그룹 낭독을 브라우저에서 그냥 받고,
  * JS가 죽어도 차트가 남습니다(F08-R5와 같은 원칙).
+ *
+ * F22의 재생 헤드는 **이 성질을 깨지 않습니다.** 헤드는 계열과 무관한 세로선 하나라
+ * 라디오도 계열 SVG도 건드리지 않고, 아래 `aria-hidden` 눈금 SVG에만 들어갑니다. 헤드
+ * 상태를 드는 것은 이미 client인 `ReplayBoard`이므로 새 하이드레이션 경계도 생기지
+ * 않습니다 — JS가 죽으면 헤드만 사라지고 차트는 남습니다.
  *
  * ## 축 글자를 SVG 밖에 두는 이유
  *
@@ -96,7 +103,13 @@ function describe(timeline: WinProbPoint[], goals: WinProbChartProps['goals'], o
  * table that follows the graph")을 이 차트 **아래의 경기 기록 목록**이 만족시킵니다.
  * 각 계열에는 분·수치를 담은 `aria-label`이 따로 붙습니다.
  */
-export function WinProbChart({ timeline, goals, opponentName, scenario = null }: WinProbChartProps) {
+export function WinProbChart({
+  timeline,
+  goals,
+  opponentName,
+  scenario = null,
+  playheadMinute = null,
+}: WinProbChartProps) {
   if (timeline.length === 0) {
     // 빈 차트 상자를 만들지 않는다 — 사전 계산이 안 된 상태는 화면에서 사라진다
     return null;
@@ -185,6 +198,22 @@ export function WinProbChart({ timeline, goals, opponentName, scenario = null }:
                 className="winprob__pivot"
                 x1={x(scenario.fromMinute)}
                 x2={x(scenario.fromMinute)}
+                y1={0}
+                y2={VIEW_H}
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : null}
+            {/* F22 재생 헤드 — 지금 보고 있는 분. 개입선(pivot)은 고정점이고 이쪽은
+                움직이는 점이라, 굵기와 색으로 둘을 갈라 둔다.
+
+                **전환(transition)을 걸지 않습니다.** 실측 브라우저 페인이 프레임을 만들지
+                않아 CSS 전환의 진행을 관측할 수 없고(F21에서 확인), 검증할 수 없는 것을
+                만들지 않는다는 판단을 그대로 따릅니다. 120ms 간격의 점프면 충분합니다. */}
+            {playheadMinute !== null ? (
+              <line
+                className="winprob__playhead"
+                x1={x(playheadMinute)}
+                x2={x(playheadMinute)}
                 y1={0}
                 y2={VIEW_H}
                 vectorEffect="non-scaling-stroke"

@@ -232,3 +232,73 @@ export function timelineEntries(
 export function formatActors(entry: TimelineEntry): string {
   return entry.actors.join(' ↔ ');
 }
+
+/* ---------------------------------------------------------------------------
+ * F22 재생 — 사전 계산된 확률 곡선 위를 지나가는 헤드
+ *
+ * ## 이 절이 순수 함수인 이유
+ *
+ * 재생은 `setInterval` 안에서 일어나는 일이라 컴포넌트를 띄우지 않으면 검증이 어렵습니다.
+ * vitest 4에서 TSX를 import할 수 없으므로(`jsx preserve` 파싱 실패), **판단하는 부분을
+ * 전부 여기로 내려** 테스트가 직접 부를 수 있게 했습니다. 컴포넌트에 남는 것은 타이머
+ * 수명주기뿐입니다.
+ * ------------------------------------------------------------------------- */
+
+/** 정규시간 90분 — `winprob.ts`의 `FULL_TIME_MINUTES`와 같은 값이자 헤드의 상한 */
+export const PLAYBACK_LAST_MINUTE = 90;
+
+/**
+ * 재생 속도 — 1분에 120ms (90분 ≈ 10.8초)
+ *
+ * `HopsPlayer`의 400ms/프레임보다 빠릅니다. 그쪽은 **한 프레임이 한 개의 사실**(개별
+ * 시뮬레이션 결과)이라 읽을 시간이 필요하지만, 여기서 지나가는 것은 **연속 곡선 위의
+ * 위치**라 개별 분을 읽을 이유가 없습니다. 90분이 10초를 넘어가면 재생을 끝까지 보지 않게
+ * 되고, 그러면 득점 자동 정지(§`nextPlayhead`)까지 도달하지 못합니다.
+ */
+export const PLAYBACK_MS_PER_MINUTE = 120;
+
+/**
+ * n분 시점의 스코어 — 시나리오가 출발하는 사실
+ *
+ * `buildWinProbTimeline`이 득실차를 세는 규칙(`goal.minute <= minute`)과 **같은 경계**입니다.
+ * 득점 분의 값이 "득점 이후"라는 `winprob.ts`의 계약을 화면 쪽에서도 그대로 씁니다 —
+ * 두 곳의 경계가 어긋나면 헤드가 59분에 있을 때 차트는 0-1인데 글자는 0-0이 됩니다.
+ */
+export function scoreAt(goals: readonly { minute: number; team: 'kor' | 'opp' }[], at: number): Score {
+  const scored = goals.filter((goal) => goal.minute <= at);
+  return {
+    kor: scored.filter((goal) => goal.team === 'kor').length,
+    opp: scored.filter((goal) => goal.team === 'opp').length,
+  };
+}
+
+export interface PlayheadStep {
+  minute: number;
+  /** 이 분에서 자동으로 멈추는가 (득점 분 또는 종료) */
+  pause: boolean;
+}
+
+/**
+ * 재생 중 다음 분 — **득점 분과 종료에서 스스로 멈춘다**
+ *
+ * ## 왜 득점 분에서 멈추는가
+ *
+ * P20 Q2가 확인한 것은 "이벤트는 장식이 아니라 곡선을 만드는 구조"입니다. 우리 곡선의
+ * 변곡점은 **득점에서만** 생기고 세 경기 합쳐 6개뿐입니다. 그 지점을 그냥 지나가면 재생은
+ * 선이 흐르는 것을 보는 일에 그치지만, 거기서 멈추면 화면이 "여기서 다르게 해 보겠습니까"를
+ * 묻는 것이 됩니다 — 요구 4의 "연구하는 게임처럼"이 성립하는 지점입니다.
+ *
+ * ## 멈춘 자리에서 다시 재생하면 지나간다
+ *
+ * 별도 플래그가 없습니다. 59분에서 멈춘 뒤 재생을 누르면 이 함수는 60분부터 검사하므로
+ * 59분을 다시 보지 않습니다. 상태를 하나 덜 두는 대신 **호출 규약**(항상 다음 분을 묻는다)
+ * 으로 푸는 쪽을 골랐습니다.
+ */
+export function nextPlayhead(
+  current: number,
+  goals: readonly { minute: number; team: 'kor' | 'opp' }[],
+): PlayheadStep {
+  const minute = Math.min(current + 1, PLAYBACK_LAST_MINUTE);
+  const scored = goals.some((goal) => goal.minute === minute);
+  return { minute, pause: scored || minute >= PLAYBACK_LAST_MINUTE };
+}
