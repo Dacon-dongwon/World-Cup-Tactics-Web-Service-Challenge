@@ -20,7 +20,8 @@
     "gate:names": "node scripts/gates/names.ts",
     "gate:refs": "node scripts/gates/refs.ts",
     "gate:license": "node scripts/gates/license.ts",
-    "verify:onnx": "node scripts/verify/onnx-parity.ts"
+    "verify:onnx": "node scripts/verify/onnx-parity.ts",
+    "gate:network": "node scripts/gates/network.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

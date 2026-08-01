@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 7 — B8 제출물 검수 (README 11건 · G4 신규 구현 · M1·M2) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 7 — B8: <b>제출물이 사실을 말하는가</b></h1>
+  <div class="meta">
+    📅 <b>2026-08-01 KST</b> · 🌿 워크트리 <b>ml-design-v1-planning-85d519</b> ·
+    브랜치 <code>feature/worldcup/submission-audit</code> (기준 <code>ee84042</code> = PR #8)
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🔴 가장 무거운 발견은 코드가 아니라 <b>README</b>였다</h2>
+    <p class="sub" style="margin:0 0 10px">
+      심사자가 GitHub 저장소에서 <b>가장 먼저 보는 파일</b>이고, 요강의 필수 제출물
+      (「배포 URL」·「사용 기술 확인 가능」)과 직결됩니다. <b>11건이 사실과 어긋났습니다.</b>
+    </p>
+    <table>
+      <tr><th>#</th><th>README가 말하던 것</th><th>사실</th></tr>
+      <tr><td>1</td><td>배포 URL <code>…-chall.vercel.app</code></td><td class="bad">404 — 도메인 삭제됨. <b>필수 제출물 링크가 죽어 있었다</b></td></tr>
+      <tr><td>2</td><td>"3가지 모드" — 경우의 수 포함</td><td class="bad">경우의 수 <b>구현 0건</b> — 없는 기능 광고</td></tr>
+      <tr><td>3</td><td><code>/replay/[matchId]</code> "사실 화면만 · 차트·개입은 다음 단계"</td><td class="bad">F10·F11·F12·F22 <b>전부 구현</b> — 핵심 화면을 "미완성"이라 적어 뒀다</td></tr>
+      <tr><td>4</td><td><code>/t/[state]</code> "미구현"</td><td class="bad">F13~F16 구현·배포 완료</td></tr>
+      <tr><td>5</td><td>모델 5종(xG·포메이션 상성·역할 적합도…)</td><td class="bad">실제 2개 — 학습하지 않은 모델을 광고</td></tr>
+      <tr><td>6·7·8</td><td>"머지하면 자동 배포" · "PR 프리뷰로 확인" · <code>ci.yml</code>이 검증</td><td class="warn">연동 끊김 · 프리뷰 인증 보호 · Actions <b>실행 0건</b></td></tr>
+      <tr><td><b>9</b></td><td><code>public/fonts/</code> "<b>Pretendard</b> 서브셋"</td><td class="bad">🔴 OFL 1.1 §3 때문에 <b><code>RF Sans</code>로 개명</b>한 파생본 — <b>README가 라이선스 조치를 되돌리고 있었다</b></td></tr>
+      <tr><td>10·11</td><td><code>public/</code> 구조 누락 · divergence 절 없음</td><td class="warn">제출-게이트 M3가 요구하는 항목</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      전 11건 정정 + <b>divergence 절 신설</b>(구현하지 않은 7항목과 사유 · 정확도 0.4844 미달도 그대로 기록).
+      내부 링크 <b>17개 전수 실재 확인</b>.
+    </p>
+  </section>
+
+  <section>
+    <h2>🛠️ G4는 문서에만 있고 <b>구현이 없었다</b></h2>
+    <p class="sub" style="margin:0 0 10px">
+      제출-게이트가 G4 <code>gate:network</code>를 정의하고 체크리스트가 "G1~G4 전량 통과"를
+      요구했는데, <code>scripts/gates/</code>에는 <code>names</code>·<code>refs</code>·<code>license</code> 셋뿐이었습니다.
+      <b>"API 키 없이 전 기능"은 이 서비스가 README와 화면에서 되풀이하는 핵심 주장</b>이라
+      검사 없이 두지 않았습니다.
+    </p>
+    <ul>
+      <li><span class="tag t-done">신규</span><div><code>scripts/gates/network.ts</code> — 검사 5종: 번들 외부 호스트 · ORT wasm 자체 호스팅 · 자산 실재 · <code>@font-face</code> 로컬 · <code>NEXT_PUBLIC_*</code> 폴백</div></li>
+      <li><span class="tag t-done">분리</span><div><b><code>npm run gate</code>에 넣지 않았다</b> — 빌드 산출물이 있어야 성립하므로 넣으면 개발 중 매번 빌드를 요구하게 된다. <code>npm run build &amp;&amp; npm run gate:network</code></div></li>
+      <li><span class="tag t-done">원칙</span><div><code>.next/static</code>이 없으면 <b>통과가 아니라 실패</b> — G1이 대조 목록 없을 때 실패하는 것과 같은 규칙</div></li>
+    </ul>
+    <p class="sub" style="margin:10px 0 6px"><b>통과만 보고 믿지 않았습니다 — 음성 대조로 검증:</b></p>
+    <table>
+      <tr><th>주입한 위반</th><th>결과</th></tr>
+      <tr><td>번들에 <code>cdn.jsdelivr.net</code> 참조</td><td class="ok">✅ 검사 1이 잡음 — "허용 목록 밖 호스트 1종"</td></tr>
+      <tr><td>폴백 없는 <code>NEXT_PUBLIC_FAKE_KEY</code></td><td class="ok">✅ 검사 5가 잡음 — 파일·변수명까지 지목</td></tr>
+    </table>
+    <p class="sub" style="margin:8px 0 0">
+      둘 다 제거 후 통과로 복귀 확인. 허용 호스트 목록은 실측으로 만들었고 <b>전부 "요청이 아니라 글자"</b>
+      (<code>www.w3.org</code> 네임스페이스 · <code>nextjs.org</code>·<code>react.dev</code> 오류 메시지 링크).
+      문서에 <b>"목록에 추가해서 통과시키지 말 것"</b>을 명시했습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>🚫 M1 — 비하 카피 검수 (요강 2순위 · <b>심사 제외</b> 사유)</h2>
+    <p class="sub" style="margin:0 0 10px">
+      주석을 제거한 뒤 <code>src/**</code> + <code>src/data/*.json</code>의 한글 노출 문자열
+      <b>358줄</b>을 수집해 검수했습니다.
+    </p>
+    <table>
+      <tr><th>축</th><th>검사 어휘</th><th>적중</th></tr>
+      <tr><td>판단을 "잘못"으로 규정</td><td>잘못·실수·패착·안일·나태·한심</td><td class="ok">0</td></tr>
+      <tr><td>결과 평가·조롱</td><td>참사·망신·무너·붕괴·졸전·굴욕·참패</td><td class="ok">0</td></tr>
+      <tr><td>감정 수식</td><td>아쉬운·아쉽·어이없</td><td class="ok">0</td></tr>
+      <tr><td>단정형 예측</td><td>이겼·졌을·확실·반드시·틀림없</td><td class="ok">0</td></tr>
+      <tr><td>능력 비하</td><td>약체·약팀·열세·우세</td><td class="ok">0</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      <b>고위험 3표면 개별 검수 전부 통과.</b> ② 개입 비교 패널은 <b>스스로 해석 규칙을 적고
+      있습니다</b> — "실제 감독·선수의 선택을 평가하지 않습니다" · "실제로 일어난 일은 왼쪽
+      하나뿐이고, 오른쪽은 같은 지점에서 다른 지시를 골랐을 때의 분포입니다".
+      ③ 공유 카드(카톡에서 문맥 없이 단독 유통 — 최고 위험)는 제목이 질문·단정이 아니라
+      <b>대비 서술</b>("같은 경기, 다른 전술")이라 <b>문맥이 잘려도 판정이 바뀌지 않습니다</b>.
+      F22 신규 문자열도 전부 사실 서술.
+    </p>
+  </section>
+
+  <section>
+    <h2>🖼️ M2 — 에셋 출처 (<code>public/</code> 전수 17파일)</h2>
+    <ul>
+      <li><span class="tag t-done">확인</span><div>국기 SVG 4 = flag-icons <b>MIT</b> 복사본 · 서체 5 = Pretendard <b>OFL 1.1</b> 파생(<code>RF Sans</code> 개명) · wasm 1 = ORT <b>MIT</b> · 모델 2 = <b>자체 학습</b> · OG 폴백 1 = <b>자체 생성</b> · sw.js = 자체 작성</div></li>
+      <li><span class="tag t-done">0건</span><div><b>래스터 이미지가 <code>og-fallback.png</code> 단 하나</b>이고 <b>Read 도구로 육안 확인</b> — 자체 제작 텍스트 카드(글자 깨짐 없음). <b>선수 사진 0 · 엠블럼 0 · 유니폼 0 · FIFA 로고 0</b>. 피치·토큰·아이콘은 전부 코드로 그린 SVG</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>👤 사람이 해야 남는 것 — 문서로 넘겼다</h2>
+    <p class="sub" style="margin:0 0 10px">
+      <a href="../../docs/제출-검수-2026-08.md">docs/제출-검수-2026-08.md</a> §5에 실행 가능한 형태로 정리했습니다.
+    </p>
+    <ul>
+      <li><span class="tag t-todo">사용자</span><div><b>실기기 QA 7항목</b> — iOS/Android 공유 시트 · <b>카카오 미리보기</b>·인앱 브라우저 · <b>네트워크 탭 요청 0건</b>(G4가 대신하지 않음) · 스크러버 터치 · 시크릿 창. ⚠️ <b>카카오 스크랩 캐시 1시간</b> — OG를 바꿨으면 초기화 도구 실행 또는 1시간 대기(P17 공식 답변)</div></li>
+      <li><span class="tag t-todo">사용자</span><div><b>시연 영상 콘티 2분 30초</b> — 6구간. 🔴 <b>구간 4(리플레이 재생→득점 정지→개입→재개)를 가장 길게</b>(50초). 촬영 주의: "실제 감독의 선택을 평가하지 않습니다" 고지가 화면에 잡히게 할 것(비하 금지 방어를 영상이 증명) · <b>공개 범위 "일부 공개" 이상</b></div></li>
+      <li><span class="tag t-todo">사용자</span><div><b>PR #8 → #9 순서로 머지 후 반드시 <code>vercel --prod</code></b> — 연동이 끊겨 머지만으로는 배포되지 않음</div></li>
+      <li><span class="tag t-blocked">BLOCKED</span><div><b>저장소 익명 404</b> — 요강 필수 제출물 미충족. 대조군 200이라 레이트리밋 아님 · 인증 시 200이라 <b>계정 단위 제재로 보임</b>. <b>에이전트가 풀 수 없습니다</b></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <ul>
+      <li><span class="tag t-done">DONE</span><div><code>npm test</code> <b>320건</b> · <code>typecheck</code> 0 · <code>lint</code> 0 · <b>G1~G3</b> · <code>build</code> · <b>G4</b>(빌드 후)</div></li>
+      <li><span class="tag t-done">DONE</span><div>README 내부 링크 <b>17개 전수 실재 확인</b> · 구 도메인 404 / <code>-sepia</code> 200 익명 실측</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⏭️ 다음 — B9 동결 (마감 2026-08-03 10:00 KST)</h2>
+    <ul>
+      <li><span class="tag t-todo">TODO</span><div>사용자 실행분(실기기 QA · 시연 영상) 회수 후 결함이 나오면 수정</div></li>
+      <li><span class="tag t-todo">TODO</span><div>문서 v1.1 일괄 버전업 (vNEXT 누적분 소비)</div></li>
+      <li><span class="tag t-blocked">DEADLINE</span><div><b>8/2 밤 목표 최종 커밋</b> → 머지 → <code>vercel --prod</code> → 동결. <b>8/3 10:00 이후 커밋·머지 = 실격</b> · <b>열린 PR을 남기지 않는다</b></div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 블록 7 종료 · R3(1작업–1정지)에 따라 여기서 정지</footer>
+</div>
+</body>
+</html>
