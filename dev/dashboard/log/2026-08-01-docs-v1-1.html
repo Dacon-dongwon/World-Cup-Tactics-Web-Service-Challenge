@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블록 8 — 문서 v1.1 일괄 버전업 (vNEXT 124행 소비 · 정합성 검증) · 작업 대시보드</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #1a1d24; --border: #2a2f3a; --text: #e6e9ef;
+    --muted: #8b93a7; --done: #3fb950; --progress: #d29922; --todo: #6e7681; --blocked: #f85149; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .meta b { color: var(--text); }
+  .bar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 8px 0 28px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--accent)); }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 7px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: flex-start; }
+  li:last-child { border-bottom: none; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+  .t-done { background: rgba(63,185,80,.15); color: var(--done); }
+  .t-progress { background: rgba(210,153,34,.15); color: var(--progress); }
+  .t-todo { background: rgba(110,118,129,.2); color: var(--todo); }
+  .t-blocked { background: rgba(248,81,73,.15); color: var(--blocked); }
+  .sub { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #0f1115; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  .ok { color: var(--done); font-weight: 700; }
+  .bad { color: var(--blocked); font-weight: 700; }
+  .warn { color: var(--progress); font-weight: 700; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>블록 8 — 문서 <b>v1.1</b> 일괄 버전업</h1>
+  <div class="meta">
+    📅 <b>2026-08-01 KST</b> · 📁 <b>주 저장소</b>(워크트리 아님) · 브랜치 <code>main</code> 직접 커밋
+    <span class="sub">— 사용자 지시로 이번 세션에 한해 R1 완화</span>
+  </div>
+  <div class="bar"><i style="width:100%"></i></div>
+
+  <section>
+    <h2>🧭 먼저 정리한 것 — <code>main</code> 워크트리 충돌</h2>
+    <p class="sub" style="margin:0">
+      주 저장소에서 <code>git checkout main</code>이 <b>"already used by worktree"</b>로 막혔습니다 —
+      직전 블록에서 배포하려고 <code>ml-design</code> 워크트리를 <code>main</code>으로 옮겨 둔 탓입니다.
+      워크트리를 작업 브랜치로 돌려놓고 주 저장소가 <code>main</code>을 잡게 했습니다.
+      확인해 보니 그사이 <b>PR #8·#9가 모두 머지</b>돼 있었고(<code>0f96d85</code>) <b>열린 PR 0건</b>입니다.
+      주 저장소에는 <code>node_modules</code>가 없고 <b>G1 대조 목록도 없어</b>(게이트가 실패하는 상태)
+      의존성 설치 + <code>data/gate/real-names.txt</code> 복사로 작업 환경을 갖췄습니다
+      (<code>git check-ignore</code>로 <b>커밋 대상이 아님을 먼저 확인</b>).
+    </p>
+  </section>
+
+  <section>
+    <h2>⚖️ 폴더를 <code>version1.1/</code>로 옮기지 <b>않았습니다</b> — 사유를 적었습니다</h2>
+    <p class="sub" style="margin:0 0 10px">
+      방법론상 버전 폴더가 원칙이지만, 실측하고 판단을 바꿨습니다.
+    </p>
+    <ul>
+      <li><span class="tag t-blocked">비용</span><div><code>features/version1.0</code>·<code>ui/version1.0</code> 참조가 <b>59건 / 38파일</b>이고 그중 <b>14개가 소스 코드 주석</b>(<code>src/lib/share/*</code>·<code>src/components/**</code>). 옮기면 <b>마감 직전에 주석을 고치려고 소스를 건드리게 됩니다</b></div></li>
+      <li><span class="tag t-blocked">이득</span><div>심사 대상은 배포 화면·저장소·시연 영상이지 <b>문서 폴더명이 아닙니다</b>. 이득은 0에 가깝고 링크 깨짐은 저장소 품질에 직접 손해</div></li>
+      <li><span class="tag t-blocked">모순</span><div>v1.0 폴더가 <b>이미 현재 상태</b>입니다(블록마다 그 파일을 직접 고쳐 왔음). 복사하면 같은 내용의 폴더가 둘이 되어 <b>어느 쪽이 정본인지 흐려집니다</b></div></li>
+      <li><span class="tag t-done">대신</span><div><b>규약을 명시</b> — 폴더명은 "최초 생성 버전"이고 <b>현재 버전은 마스터인덱스 스냅샷 표가 정본</b>. 이 판단 자체를 문서에 남겼습니다(구현하지 않기로 한 것을 조용히 빼지 않는다는 규약)</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>📄 핵심 산출물 — <a href="../../docs/planning/_changes/v1.1-변경사항.md">v1.1 변경사항</a></h2>
+    <p class="sub" style="margin:0 0 10px">
+      vNEXT 변경노트 <b>124행</b>을 도메인별로 묶어 정리했습니다. 이 문서가 심사 항목
+      <b>「기획 의도와 실제 구현의 일관성」(20점)</b>에 대한 답입니다 —
+      <b>무엇이 계획대로 됐고, 무엇이 왜 바뀌었고, 무엇을 왜 하지 않았는지.</b>
+    </p>
+    <ul>
+      <li><span class="tag t-done">§0</span><div><b>Minor(+0.1) 판정</b> — IA 무변경 · 데이터/ONNX 계약 무파괴 · 기능만 6종 추가</div></li>
+      <li><span class="tag t-done">§2</span><div>기능 <b>F17~F22 6종 신설</b>과 각각이 늘어난 이유(멕시코전 개입 지점 1개 등 실측 근거)</div></li>
+      <li><span class="tag t-done">§3</span><div><b>실측이 뒤집은 설계 결정 5건</b> — 라이트 모드("이득 없음"→도입) · "배열=모난 사각" 철회(원본도 원이었음) · "538식" 명칭(무승부 없는 종목 관행) · F11 개입 시점 · F18 전환 효과</div></li>
+      <li><span class="tag t-done">§4</span><div><b>관측 한계가 설계를 바꾼 사례</b> — 페인이 프레임을 안 만들어 전환을 볼 수 없었고, 확인 못 한 효과에 가시성을 걸지 않기로 함</div></li>
+      <li><span class="tag t-done">§5</span><div>근거로 확정한 수치 — 계수 δ·κ·ρ·c · <b>미러 증강</b>(home 편향 28.5%p) · DC γ=+0.1558 · ONNX 10원소 동결 · Elo A매치 확장</div></li>
+      <li><span class="tag t-done">§7</span><div><b>데이터 결핍 하나가 세 기능의 설계를 결정했다</b> — <code>sub</code>에 IN/OUT 방향이 없어 F10(<code>↔</code> 표기)·F11(프리셋 시작)·F22(장면 미재생)가 전부 그 위에 섰고, <b>셋 다 그 사실을 화면에 적는다</b></div></li>
+      <li><span class="tag t-done">§8</span><div><b>미해소를 숨기지 않음</b> — 정확도 0.4844 밴드 미달 · EV-R4 0.2166 미충족(온도 스케일링이 오히려 악화) · <code>--text-4</code> 2.94:1 · 토큰 링 대비</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🔍 §7.1이 요구한 <b>정합성 일괄 검증</b> — 실측 4항목</h2>
+    <table>
+      <tr><th>#</th><th>대조</th><th>결과</th></tr>
+      <tr><td>1</td><td>기능명세 문서 수 ↔ 인덱스 등재 수</td><td class="ok">22 = 22</td></tr>
+      <tr><td>2</td><td>명세의 F번호 ↔ <b>코드가 참조하는 F번호</b></td><td class="ok">F01~F22 완전 일치</td></tr>
+      <tr><td>3</td><td>화면흐름의 화면 ↔ 실제 라우트</td><td class="ok">S1=<code>/</code> · S2a=<code>/replay</code> · S2b=<code>/replay/[matchId]</code> · S3=<code>/t/[state]</code> <b>1:1</b></td></tr>
+      <tr><td>4</td><td>데이터 설계의 JSON ↔ 실제 파일</td><td class="ok">4종 일치</td></tr>
+    </table>
+    <p class="sub" style="margin:10px 0 0">
+      스키마 수준 정합(외래 키·좌표 범위·열거값)은 <b>G2가 매 커밋 검사</b>하므로 중복하지 않았습니다.
+      추가로 개정 문서의 <b>상대 링크를 전수 검사</b>해 기존 오류 1건(<code>../../notebooks/</code> →
+      <code>../../../notebooks/</code>)을 발견·수정했습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>📚 갱신한 문서</h2>
+    <ul>
+      <li><span class="tag t-done">신설</span><div><b>v1.1-변경사항.md</b> — 9절</div></li>
+      <li><span class="tag t-done">갱신</span><div><b>마스터인덱스</b> 스냅샷 — 기능명세 <b>v1.0 "F01~F16" → v1.1 "F01~F22"</b> · UI v1.1 · 디자인 시스템 v1.1(실측으로 뒤집힌 항목 명시). 헤더도 7/27에서 8/1로</div></li>
+      <li><span class="tag t-done">갱신</span><div><b>기능명세 인덱스</b>·<b>화면흐름</b> 제목을 v1.1로 + 델타 요약 + 폴더명 규약 주석</div></li>
+      <li><span class="tag t-done">소비</span><div><b>vNEXT 변경노트</b> — "124행 v1.1로 소비 완료" 표시. <b>원장은 지우지 않았습니다</b> — 정리본은 압축본이라 한 줄 단위 추적은 원장에만 남습니다</div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧪 검증</h2>
+    <ul>
+      <li><span class="tag t-done">DONE</span><div><code>npm test</code> <b>320건</b> · <code>typecheck</code> 0 · <code>lint</code> 0 · <b>G1~G3</b> · <code>build</code> · <b>G4</b></div></li>
+      <li><span class="tag t-done">DONE</span><div>개정 문서 상대 링크 <b>MISS 0건</b></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>⏭️ 남은 것 — 전부 사람 몫 (마감 2026-08-03 10:00 KST)</h2>
+    <ul>
+      <li><span class="tag t-todo">사용자</span><div><b>실기기 QA 7항목</b> · <b>시연 영상</b>(2분 30초 콘티 6구간) — 절차는 <a href="../../docs/제출-검수-2026-08.md">docs/제출-검수-2026-08.md</a> §5</div></li>
+      <li><span class="tag t-todo">사용자</span><div><b>최종 배포</b> — 마지막 커밋 후 <code>vercel --prod</code>. 연동이 끊겨 있어 필수</div></li>
+      <li><span class="tag t-blocked">BLOCKED</span><div><b>저장소 익명 404</b> — 요강 필수 제출물. <b>소유자만 해소 가능</b></div></li>
+      <li><span class="tag t-blocked">DEADLINE</span><div><b>8/3 10:00 이후 커밋·머지 = 실격.</b> 현재 열린 PR <b>0건</b>이므로 실수로 머지될 위험은 없습니다</div></li>
+    </ul>
+  </section>
+
+  <footer>RE:FORMATION · 블록 8 종료 · 문서 v1.1 확정</footer>
+</div>
+</body>
+</html>
