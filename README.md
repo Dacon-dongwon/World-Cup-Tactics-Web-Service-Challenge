@@ -56,24 +56,27 @@
 
 ---
 
-## 3가지 모드
+## 모드
 
-| 모드 | 무엇을 하는가 |
-|---|---|
-| **전술보드** | 참가국 스쿼드를 드래그앤드롭으로 배치하고 전술 파라미터(라인 높이·압박 강도·템포·폭)를 조정 |
-| **리플레이** | 2026 월드컵 실제 경기의 라인업에서 출발해, 다른 선택을 했다면 어땠을지 재시뮬레이션 |
-| **경우의 수** | 조별리그 결과 조합을 조작해 토너먼트 진출 확률을 몬테카를로 시뮬레이션으로 산출 |
-
-세 모드를 관통하는 축은 하나입니다 — **어떤 조작이든 즉시 예측치가 갱신된다.**
-
-### 현재 열려 있는 화면
-
-| 경로 | 화면 | 상태 |
+| 모드 | 무엇을 하는가 | 상태 |
 |---|---|---|
-| `/` | 전술보드 — 배치·슬라이더·예측 | 구현 완료 (F01~F08) |
-| `/replay` | 리플레이 경기 선택 — 조별리그 3경기 카드 | 구현 완료 (F09) |
-| `/replay/[matchId]` | 리플레이 경기 상세 | **사실 화면만** — 경기 헤더·이벤트 기록. 승률 차트(F12)·개입(F11)은 다음 단계 |
-| `/t/[state]` | 공유 수신 랜딩 | 미구현 (F13) |
+| **전술보드** | 참가국 스쿼드를 드래그앤드롭으로 배치하고 전술 파라미터(라인 높이·압박 강도·템포·폭)를 조정 | ✅ 구현 |
+| **리플레이** | 2026 월드컵 실제 경기를 재생하다 원하는 분에 멈춰 개입하고, 그 선택의 확률을 실제와 나란히 비교 | ✅ 구현 |
+| ~~경우의 수~~ | 조별리그 결과 조합 → 토너먼트 진출 확률 | ❌ **구현하지 않음** — [아래 §구현하지 않은 것](#구현하지-않은-것-divergence) |
+
+두 모드를 관통하는 축은 하나입니다 — **어떤 조작이든 즉시 예측치가 갱신된다.**
+
+### 열려 있는 화면
+
+| 경로 | 화면 | 기능 |
+|---|---|---|
+| `/` | 전술보드 — 배치·슬라이더·확률·상대 경기 선택·공유 | F01~F08 · F17~F21 |
+| `/replay` | 리플레이 경기 선택 — 조별리그 3경기 카드 | F09 |
+| `/replay/[matchId]` | 리플레이 상세 — 분 단위 확률 차트 · **재생·개입** · 실제와 비교 | F10 · F11 · F12 · **F22** |
+| `/t/[state]` | 공유 수신 랜딩 — URL에서 전술 복원 후 재추론 | F13 |
+| `/opengraph-image` · `/t/[state]/opengraph-image` | 동적 OG 카드 (카톡 미리보기) | F14 · F16 |
+
+**기능 명세 22종 전부 구현**(전술보드 8 + 리플레이 5 + 공유 4 + 스쿼드 2 + 안내 1 + 경기선택 1 + 화면정돈 1). 명세 정본은 [docs/planning/features/version1.0/](docs/planning/features/version1.0/).
 
 리플레이의 세 경기 데이터(스코어·개최지·일자·이벤트 분)는 FIFA 공식 매치 리포트를 직접
 대조해 확정한 값만 싣습니다. 출처가 상충하는 항목(남아공전 경고 수)은 **데이터 단계에서
@@ -92,13 +95,18 @@
 - **서버 호출이 없습니다** — 조작에 대한 반응이 즉각적입니다
 - **오프라인에서도 동작합니다**
 
-| 모델 | 역할 |
+**실제로 배포된 것**(`public/model/`) — 아래가 전부입니다.
+
+| 산출물 | 역할 |
 |---|---|
-| xG 모델 | 슛 상황 → 득점 확률 |
-| 경기 결과 예측 | 팀 강도 → 스코어라인 확률 분포 |
-| 포메이션 상성 | 전술 파라미터 조합 → 기대 득점 차 |
-| 선수 역할 적합도 | 선수 특성 → 포지션 적합 점수 |
-| 몬테카를로 | 조별리그 반복 시뮬 → 진출 확률 |
+| `outcome.onnx` | 10원소 피처 벡터 → **승/무/패** 확률 (로지스틱, ONNX Runtime Web) |
+| `score-params.json` | Dixon-Coles 스코어 파라미터 → **λ 쌍**(기대 득점) |
+| 조정 계층 (`src/lib/tactics/adjust.ts`) | 배치·슬라이더 → 유효 Elo차·λ 보정. **학습 모델이 아니라 규칙 계층**입니다 |
+| 몬테카를로 (Web Worker) | λ 쌍 반복 시뮬 → 스코어라인 분포 · Wilson 신뢰밴드 |
+| 분 단위 사후확률 (`src/lib/winprob.ts`) | 잔여 득점강도 × Skellam 해석해 → 0~90분 91점 (빌드 타임 사전 계산) |
+
+xG·포메이션 상성·선수 역할 적합도는 **학습하지 않았습니다** —
+[아래 §구현하지 않은 것](#구현하지-않은-것-divergence).
 
 ---
 
@@ -158,7 +166,8 @@ npm run dev          # http://localhost:3000
 | `npm run build` | 프로덕션 빌드 |
 | `npm test` | Vitest 단위 테스트 |
 | `npm run typecheck` | TypeScript strict 검사 |
-| `npm run gate` | **제출 게이트**(실명·참조 무결성·라이선스) — 실패하면 커밋하지 않습니다 |
+| `npm run gate` | **제출 게이트 G1~G3**(실명·참조 무결성·라이선스) — 실패하면 커밋하지 않습니다 |
+| `npm run gate:network` | **제출 게이트 G4**(외부 요청 0건) — 빌드 **후** 실행. `npm run build && npm run gate:network` |
 | `npm run build:winprob` | 리플레이 3경기의 분 단위 확률을 다시 계산해 `matches.json`에 굳힙니다 |
 
 `build:winprob`는 **모델 파일을 교체하면 반드시 다시 돌려야 합니다.** 안 돌리면
@@ -173,19 +182,27 @@ npm run dev          # http://localhost:3000
 
 ## 배포
 
-### 🔗 <https://world-cup-tactics-web-service-chall.vercel.app>
+### 🔗 <https://world-cup-tactics-web-service-chall-sepia.vercel.app>
 
 가입·설치·API 키 없이 브라우저로 바로 열립니다. 모든 예측은 사용자 브라우저 안에서
 계산되며, 모델 파일을 내려받은 뒤에는 외부 요청이 발생하지 않습니다.
 
-**`main`에 머지하면 Vercel이 자동으로 배포합니다.** PR을 열면 프리뷰 배포가 따로 생겨
-머지 전에 화면을 볼 수 있습니다.
+> ⚠️ **구 도메인 `world-cup-tactics-web-service-chall.vercel.app`은 삭제됐습니다**(현재 404).
+> 위 `-sepia` 주소가 유일한 제출 URL입니다.
 
-| 파이프라인 | 트리거 | 하는 일 |
+**⚠️ 머지만으로는 배포되지 않습니다.** 이 저장소는 Vercel GitHub 연동이 끊겨 있어
+**매번 `vercel --prod`를 직접 실행**해야 합니다. GitHub Actions도 비활성(`enabled: false`)이라
+`ci.yml`은 한 번도 실행된 적이 없습니다. 상세는 [docs/배포.md](docs/배포.md).
+
+| 파이프라인 | 상태 | 하는 일 |
 |---|---|---|
-| Vercel GitHub 연동 | `main` 푸시 · PR | 프로덕션 배포 · PR 프리뷰 |
-| [`ci`](.github/workflows/ci.yml) | PR · `main` 푸시 | 타입 → 린트 → 테스트 → G2·G3 게이트 → 빌드 |
-| [`deploy`](.github/workflows/deploy.yml) | 수동만 | Vercel 연동이 끊겼을 때의 폴백 |
+| `vercel --prod` (CLI 수동) | ✅ **현행 유일 경로** | 프로덕션 배포 + `-sepia` 별칭 |
+| Vercel GitHub 연동 | ❌ 끊김 | 머지가 배포를 만들지 않음 |
+| [`ci`](.github/workflows/ci.yml) | ❌ Actions 비활성 | (의도된 내용: 타입 → 린트 → 테스트 → G2·G3 → 빌드) |
+| [`deploy`](.github/workflows/deploy.yml) | ❌ Actions 비활성 | 수동 폴백용 |
+
+CI가 없으므로 **검증은 커밋 전 로컬에서 전량 실행**합니다 —
+`npm test && npm run typecheck && npm run lint && npm run gate && npm run build`.
 
 실명 게이트 G1은 대조 목록(실명)을 CI에 올리지 않기 위해 **로컬 전용**으로 둡니다.
 
@@ -202,14 +219,21 @@ src/
 ├── types/        데이터·Worker 계약 타입
 └── data/         정적 JSON 4종 (formations · players · matches · defaults)
 public/
-├── fonts/        Pretendard 서브셋 woff2 + OFL 사본·파생 고지
-├── model/        학습된 ONNX 모델 · 스코어 파라미터
-└── ort/          ONNX Runtime Web wasm (자체 호스팅)
-scripts/gates/    제출 게이트 (G1 실명 · G2 참조 무결성 · G3 라이선스)
+├── fonts/        RF Sans woff2/otf + OFL 1.1 사본 · 파생 고지 (NOTICE.md)
+├── flags/        국기 SVG 4종 (flag-icons MIT 복사본 · NOTICE.md)
+├── model/        outcome.onnx · score-params.json
+├── ort/          ONNX Runtime Web wasm (자체 호스팅)
+├── og-fallback.png  OG 생성 실패 시 정적 폴백 카드
+└── sw.js         오프라인 재방문용 서비스 워커
+scripts/gates/    제출 게이트 (G1 실명 · G2 참조 무결성 · G3 라이선스 · G4 외부요청)
 scripts/build-winprob.ts  리플레이 분 단위 확률 사전 계산 (F12)
 notebooks/        ML 학습 파이프라인 (수집 → EDA → FE → 모델 → 평가 → 보고)
 docs/             대회요강 · 기획 문서 · 리서치 원장
 ```
+
+> **서체 이름이 `RF Sans`인 이유** — Pretendard(OFL 1.1)를 서브셋한 **파생본**이고,
+> OFL 1.1 §3과 FAQ 2.6이 수정본에 원 서체의 **예약 폰트 이름(RFN)을 쓰지 못하게** 합니다.
+> 아웃라인은 동일하되 이름만 다릅니다. 근거·고지는 [public/fonts/NOTICE.md](public/fonts/NOTICE.md).
 
 설계 정본은 [DESIGN.md](DESIGN.md)(디자인 시스템)와
 [docs/planning/impl/version1.0/구현규약_v1_0.md](docs/planning/impl/version1.0/구현규약_v1_0.md)
@@ -223,16 +247,36 @@ docs/             대회요강 · 기획 문서 · 리서치 원장
 |---|---|
 | **[docs/대회요강.md](docs/대회요강.md)** | **대회 공고 원문 — 모든 판단의 1차 출처** |
 | [docs/제출-게이트.md](docs/제출-게이트.md) | 요강 조항 ↔ 자동·수동 검사 매핑 |
+| [docs/제출-검수-2026-08.md](docs/제출-검수-2026-08.md) | 그 게이트를 실제로 돌린 **결과** + 사람이 해야 남는 항목 |
 | [docs/배포.md](docs/배포.md) | 배포 파이프라인 셋업·트러블슈팅·배포 후 체크리스트 |
 | [docs/planning/README.md](docs/planning/README.md) | 기획서 목차 구성안 및 필수 항목 체크리스트 |
 | [docs/research/RESEARCH-LOG.md](docs/research/RESEARCH-LOG.md) | 리서치 원장 — 모든 조사 질문의 상태 추적 |
-| [docs/research/perplexity-space-setup.md](docs/research/perplexity-space-setup.md) | 리서치 Space 설정 및 고정 컨텍스트 |
+| [docs/research/perplexity-space-setup.md](docs/research/perplexity-space-setup.md) | 초기(~7/22) 외부 리서치 도구 설정 — **현재는 미사용**. 이후 조사는 전부 자체 수행이며 각 findings에 "로컬 자체 검증" 절로 근거를 남깁니다 |
 | [docs/research/PROMPT-TEMPLATE.md](docs/research/PROMPT-TEMPLATE.md) | 리서치 프롬프트 표준 템플릿 |
 | [docs/research/prompts/](docs/research/prompts/) | 발주된 리서치 프롬프트 |
 | [docs/research/findings/](docs/research/findings/) | 회수된 리서치 결과 원문 |
 | [docs/planning/](docs/planning/) | 기획서 원고 |
 
 ---
+
+## 구현하지 않은 것 (divergence)
+
+기획서가 적었으나 **구현하지 않기로 한 것**들입니다. 조용히 빼지 않고 사유를 적습니다 —
+없는 것을 있는 것처럼 두는 쪽이 더 큰 문제이기 때문입니다.
+
+| 항목 | 왜 하지 않았나 |
+|---|---|
+| **"경우의 수" 모드** (조별리그 조합 → 토너먼트 진출 확률) | 진출선 계산에는 **다른 조의 결과**가 필요한데 우리 데이터셋은 한국 3경기 범위다. 나머지를 가정으로 채우면 화면 전체가 추측 위에 서게 된다. 대신 남은 두 모드의 깊이(리플레이 재생·개입)에 시간을 썼다 |
+| **xG 모델 학습** | 슛 단위 이벤트 데이터가 필요한데, 그 데이터셋(StatsBomb 재업로드)은 라이선스 검토에서 **채택 금지**로 확정됐다. 화면의 xG는 학습값이 아니라 **Opta 공표치**이고 항상 출처 라벨과 함께 표시된다 |
+| **포메이션 상성 · 선수 역할 적합도 모델** | 학습 표본(월드컵 964경기)에 포메이션·역할 라벨이 없다. 대신 **규칙 기반 조정 계층**(`src/lib/tactics/adjust.ts`)으로 배치·슬라이더를 λ에 반영하고, 그것이 학습 모델이 아니라는 사실을 문서와 화면에서 구분해 적는다 |
+| **분 단위 실제 라인업 재현** | `matches.json`의 교체 이벤트에 **IN/OUT 방향 필드가 없다.** 63분의 실제 배치를 만들어 제시하면 없는 사실을 만드는 것이 된다 → 개입 대상을 포메이션·지시로 한정 |
+| **개입 이후 실제 이벤트를 바꾼 시뮬레이션** | 개입 뒤에 무엇이 일어났을지는 우리 데이터로 추정할 수 없다. 시나리오 라인은 **개입 시점 스코어를 조건으로** 남은 시간을 갈 뿐이고, 화면이 그 사실을 문장으로 밝힌다 |
+| **모멘텀 차트** | 분 단위 슈팅·점유 데이터가 필요하고, 위와 같은 라이선스 경계에 막혔다 |
+| **`stamina`·`speed`의 확률 반영** | 두 능력치를 확률에 넣을 근거를 찾지 못했다. 근거 없는 계수를 넣지 않는다 |
+
+측정값을 좋게 보이도록 고르지 않은 항목도 그대로 둡니다 — 기준선 모델의 검증 정확도는
+**0.4844**로 목표 밴드(0.50~0.55)에 못 미칩니다(RPS 0.1975는 충족).
+근거와 재측정 계획은 [docs/planning/](docs/planning/)의 평가 설계에 있습니다.
 
 ## 데이터 및 저작권
 
